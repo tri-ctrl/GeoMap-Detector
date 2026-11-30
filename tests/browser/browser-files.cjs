@@ -58,20 +58,29 @@ function shapeZip(){
   const initialRequests=requests.length;assert.equal(requests.some(v=>v.includes('gdal3')),false);
   await evaluate("document.querySelector('[data-tab=files]').click()");
   if(sharedAPI){await until("!document.querySelector('#filesAccess').hidden");await evaluate(`document.querySelector('#filesAccessToken').value=${JSON.stringify(process.env.GMD_FILES_ACCESS_TOKEN)};document.querySelector('#filesUnlock').click()`);}
-  const storageStatus=sharedAPI?'Shared storage':'Saved in this browser';
+  const storageStatus=sharedAPI?'Shared storage':'On this device';
   await until(`document.querySelector('#filesStatus').textContent.startsWith(${JSON.stringify(storageStatus)})`);
-  assert.equal(await evaluate('document.querySelector("#uploadStart").textContent'),sharedAPI?'Upload and process':'Add and process');
+  assert.equal(await evaluate('document.querySelector("#uploadStart").textContent'),sharedAPI?'Upload':'Add file');
   const aoiCount=await evaluate('document.querySelector("#aoiList").children.length');
   await evaluate(`document.querySelector('#directoryName').value=${JSON.stringify(testFolder)};document.querySelector('#directoryNew').click()`);await until(`Array.from(document.querySelectorAll('#directoryChildren button')).some(b=>b.textContent.includes(${JSON.stringify(testFolder)}))`);
   await evaluate(`Array.from(document.querySelectorAll('#directoryChildren button')).find(b=>b.textContent.includes(${JSON.stringify(testFolder)})).click()`);
   const row=name=>`Array.from(document.querySelectorAll('[data-upload]')).find(r=>r.querySelector('strong')?.textContent===${JSON.stringify(name)})`;
+  async function press(expression){const point=await evaluate(`(()=>{const e=${expression};e.scrollIntoView({block:'nearest'});if(!e.checkVisibility())throw Error('Action is hidden');const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await page('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});await page('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});}
   async function select(name,bytes,type='application/octet-stream'){
-   await evaluate(`(()=>{const data=new DataTransfer(),input=document.querySelector('#uploadFile');data.items.add(new File([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString('base64'))}),c=>c.charCodeAt(0))],${JSON.stringify(name)},{type:${JSON.stringify(type)}}));input.files=data.files;input.dispatchEvent(new Event('change'));document.querySelector('#uploadStart').click()})()`);
+   await evaluate(`(()=>{const data=new DataTransfer(),input=document.querySelector('#uploadFile');data.items.add(new File([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString('base64'))}),c=>c.charCodeAt(0))],${JSON.stringify(name)},{type:${JSON.stringify(type)}}));input.files=data.files;
+    if(${JSON.stringify(name)}==='browser-vector.geojson'){const panel=document.querySelector('#fileUploadPanel');panel.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:data}));const drop=new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:data});panel.dispatchEvent(drop);if(!drop.defaultPrevented)throw Error('File drop must prevent navigation');}else input.dispatchEvent(new Event('change'));
+    document.querySelector('#uploadStart').click()})()`);
   }
   async function add(name,bytes,type){await select(name,bytes,type);await until(`Boolean((${row(name)})?.querySelector('[data-action=download], [data-action=retry]'))`,180000);assert.equal(await evaluate(`Boolean((${row(name)}).querySelector('[data-action=download]'))`),true,await evaluate(`(${row(name)}).textContent`));return row(name);}
   const fc={type:'FeatureCollection',features:[{type:'Feature',properties:{name:'Point'},geometry:{type:'Point',coordinates:[55.36,25.25]}},{type:'Feature',properties:{name:'Line'},geometry:{type:'LineString',coordinates:[[55.35,25.24],[55.37,25.26]]}},{type:'Feature',properties:{name:'Polygon'},geometry:{type:'Polygon',coordinates:[[[55.35,25.24],[55.37,25.24],[55.37,25.26],[55.35,25.24]]]}}]};
   const vector=await add('browser-vector.geojson',JSON.stringify(fc),'application/geo+json');assert.equal(requests.some(v=>v.includes('gdal3')),false);
-  await evaluate(`(${vector}).querySelector('[data-toggle]').click()`);await until("GVApp.diagnostics().mapDisplay.mode==='3d'&&GVApp.diagnostics().mapDisplay.scene.fileEntities===3",60000);
+  assert.equal(await evaluate("document.querySelector('.rail [data-tab]').dataset.tab"),'files');
+  await press(`(${vector}).querySelector('summary')`);await until(`(${vector}).open`);assert.equal(await evaluate(`(${vector}).querySelector('.file-facts').checkVisibility()`),true);
+  await evaluate(`(${vector}).querySelector('summary').focus()`);await page('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});await page('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await until(`!(${vector}).open`,5000);
+  await press(`(${vector}).querySelector('[data-action=globe]')`);await until("GVApp.diagnostics().mapDisplay.mode==='3d'&&GVApp.diagnostics().mapDisplay.scene.fileEntities===3",60000);assert.equal(await evaluate(`(${vector}).open`),false);
+  await press(`(${vector}).querySelector('summary')`);await until(`(${vector}).open`);
+  await evaluate(`window.__fileSummary=(${vector}).querySelector('summary');__fileSummary.focus();document.querySelector('#filesRefresh').click()`);await until(`__fileSummary!==(${vector}).querySelector('summary')`);
+  assert.equal(await evaluate(`(${vector}).open&&document.activeElement===(${vector}).querySelector('summary')`),true,'Catalog refresh preserves the selected file and keyboard focus');
   const zipped=await add('browser-shape.zip',shapeZip());await evaluate(`(${zipped}).querySelector('[data-toggle]').click()`);await until('GVApp.diagnostics().mapDisplay.scene.fileEntities===4');await evaluate(`(${zipped}).querySelector('[data-action=remove-file]').click()`);await until('GVApp.diagnostics().mapDisplay.scene.fileEntities===3');
   const unsafe=require('fflate').zipSync({'../escape.geojson':Buffer.from(JSON.stringify(fc))});await select('unsafe.zip',unsafe);await until(`Boolean((${row('unsafe.zip')})?.querySelector('[data-action=retry]'))`);assert.match(await evaluate(`(${row('unsafe.zip')}).textContent`),/unsafe file path/);await evaluate(`(${row('unsafe.zip')}).querySelector('[data-action=remove-file]').click()`);await until(`!(${row('unsafe.zip')})`);
   holdRuntime=true;await select('browser-raster.tif',geotiff(),'image/tiff');await until("document.querySelector('#uploadStatus').textContent.includes('Loading GIS tools')");await evaluate("document.querySelector('#uploadPause').click()");
@@ -122,16 +131,19 @@ function shapeZip(){
   const saved=await evaluate('document.querySelectorAll("[data-upload]").length');assert.equal(saved,4);
   const completedWorkers=await evaluate('GVApp.diagnostics().directory.workers');assert.equal(completedWorkers.active,0);assert.ok(completedWorkers.created>=7);assert.equal(completedWorkers.created,completedWorkers.terminated);
   await evaluate(`(${row('browser-vector.geojson')}).querySelector('[data-action=globe]').click();(${row('browser-raster.tif')}).querySelector('[data-action=globe]').click()`);await until('GVApp.diagnostics().mapDisplay.scene.fileRasters===1&&GVApp.diagnostics().mapDisplay.scene.fileVectors===1');
+  await until("!__fileViewer.camera._currentFlight&&__fileViewer.scene.globe.tilesLoaded",60000);
+  await evaluate(`(${row('browser-raster.tif')}).querySelector('summary').click()`);await until(`(${row('browser-raster.tif')}).open`);
   if(process.env.GMD_BROWSER_FILES_DESKTOP_SCREENSHOT){const image=await page('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.env.GMD_BROWSER_FILES_DESKTOP_SCREENSHOT,Buffer.from(image.data,'base64'));}
   await page('Page.reload',{});await until(`document.querySelector('#filesStatus')?.textContent.startsWith(${JSON.stringify(storageStatus)})`);await until('document.querySelectorAll("[data-upload]").length===4');
   await until('GVApp.diagnostics().directory.loaded===2',60000);
   await evaluate("document.querySelector('#map3dToggle').click()");await until('GVApp.diagnostics().mapDisplay.scene.fileEntities===3&&GVApp.diagnostics().mapDisplay.scene.fileRasters===1',60000);
   assert.equal(await evaluate('document.querySelector("#aoiList").children.length'),aoiCount);
   await page('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});assert.equal(await evaluate('document.documentElement.scrollWidth'),390);
+  await evaluate(`(${row('browser-raster.tif')}).querySelector('summary').click();(${row('browser-raster.tif')}).scrollIntoView({block:'nearest'})`);await until(`(${row('browser-raster.tif')}).open`);
   if(process.env.GMD_BROWSER_FILES_SCREENSHOT){const image=await page('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.env.GMD_BROWSER_FILES_SCREENSHOT,Buffer.from(image.data,'base64'));}
   await evaluate(`(${row('requires-native.ecw')}).querySelector('[data-action=remove-file]').click()`);await until('document.querySelectorAll("[data-upload]").length===3');
   const worker=await evaluate('GVApp.diagnostics().directory.workers');assert.equal(worker.active,0);assert.equal(worker.created,worker.terminated);
   assert.equal(apiRequests.some(v=>/ingestion|uploads|directories/.test(v)),false);assert.deepEqual(errors,[]);assert.deepEqual(fixtures,[]);
-  console.log(JSON.stringify({ok:true,mode:sharedAPI?'seaweedfs':'static browser',projectPath:prefix,filesPersisted:saved,vectorEntities:3,raster:true,jpeg:jpegResults,zippedShapefile:true,unsafeArchive:true,layers:layerCount,cancelAndRetry:true,unsupportedOriginalPreserved:true,invalidCsv:true,reload:true,restoredLayers:true,delete:true,aoiUnchanged:true,nativeIndexedDB:!sharedAPI,workers:completedWorkers,workersAfterReload:worker,apiRequests:apiRequests.filter(v=>/ingestion|uploads|directories/.test(v)),runtimeErrors:errors,initialRequests}));
+  console.log(JSON.stringify({ok:true,mode:sharedAPI?'seaweedfs':'static browser',projectPath:prefix,filesPersisted:saved,vectorEntities:3,raster:true,jpeg:jpegResults,zippedShapefile:true,unsafeArchive:true,layers:layerCount,cancelAndRetry:true,unsupportedOriginalPreserved:true,invalidCsv:true,reload:true,restoredLayers:true,delete:true,aoiUnchanged:true,fileDetails:true,keyboardDisclosure:true,quickMap:true,focusPreservedOnRefresh:true,nativeIndexedDB:!sharedAPI,workers:completedWorkers,workersAfterReload:worker,apiRequests:apiRequests.filter(v=>/ingestion|uploads|directories/.test(v)),runtimeErrors:errors,initialRequests}));
  });}finally{server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

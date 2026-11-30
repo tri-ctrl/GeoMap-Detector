@@ -1,0 +1,266 @@
+{
+  "task": "GMD-042",
+  "verified_at": "2026-11-30T07:29:28.295811+00:00",
+  "status": "implemented and locally verified; staged for user publication",
+  "design": {
+    "navigation": "floating icon rail with Files first; phone dock; named accessible tabs and roving keyboard focus",
+    "layout": "neutral surfaces, aligned cards, bento control/fact groups and restrained amber selection",
+    "files": "one expanded inspector, format/size/layers/date, original/output downloads, folder move, retry/delete, and direct map action",
+    "disclosure": "upload/layers, class selection, settings, logs and explanations are expandable; blocking limits reveal the relevant settings",
+    "motion": "short hover/focus/entry/progress transitions; respects reduced motion; toast is nonblocking",
+    "styles": "one fingerprinted workspace.css; seven initial JavaScript scripts retained"
+  },
+  "tests": {
+    "javascript": 377,
+    "python": 25,
+    "native_workspace": true,
+    "browser_local_files": true,
+    "real_seaweedfs_files": true,
+    "fresh_profile_shared_read": true,
+    "saved_editing_lifecycle_queue_identity": true,
+    "map_search_location_permissions": true,
+    "cesium_scene_controls_picking_cleanup": true,
+    "timeline_playback_settings_pixels_cleanup": true,
+    "startup_cold_pairs": 5,
+    "startup_warm_pairs": 5,
+    "initial_scripts": 7,
+    "workflow_yaml_shell_syntax": true,
+    "html_ids_unique": true,
+    "diff_check": true
+  },
+  "workspace": {
+    "styles": {
+      "loaded": true,
+      "first": "files",
+      "title": "Areas"
+    },
+    "panels": [
+      {
+        "tab": "aoi",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      },
+      {
+        "tab": "img",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      },
+      {
+        "tab": "det",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      },
+      {
+        "tab": "res",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      },
+      {
+        "tab": "ann",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      },
+      {
+        "tab": "trn",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      },
+      {
+        "tab": "exp",
+        "visibleLongParagraphs": 0,
+        "overflow": false
+      }
+    ],
+    "responsive_dimensions": [
+      [
+        390,
+        844
+      ],
+      [
+        844,
+        390
+      ],
+      [
+        390,
+        420
+      ]
+    ],
+    "responsive_checks": 24,
+    "overflow_found": false,
+    "invalid_limits_visible": true,
+    "saved_result": 1,
+    "keyboard": true,
+    "disclosure": true,
+    "map_resize_preserves_center_zoom": true,
+    "dark": "dark",
+    "reduced_motion": {
+      "animation": "0s",
+      "transition": "0s"
+    },
+    "runtime_errors": []
+  },
+  "local_files": {
+    "ok": true,
+    "mode": "static browser",
+    "projectPath": "/GeoMap-Detector/",
+    "filesPersisted": 4,
+    "vectorEntities": 3,
+    "raster": true,
+    "jpeg": [
+      {
+        "name": "gray-gcps.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": true
+      },
+      {
+        "name": "rgb-affine.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": false
+      }
+    ],
+    "zippedShapefile": true,
+    "unsafeArchive": true,
+    "layers": 2,
+    "cancelAndRetry": true,
+    "unsupportedOriginalPreserved": true,
+    "invalidCsv": true,
+    "reload": true,
+    "restoredLayers": true,
+    "delete": true,
+    "aoiUnchanged": true,
+    "fileDetails": true,
+    "keyboardDisclosure": true,
+    "quickMap": true,
+    "focusPreservedOnRefresh": true,
+    "nativeIndexedDB": true,
+    "workers": {
+      "created": 10,
+      "active": 0,
+      "terminated": 10
+    },
+    "workersAfterReload": {
+      "created": 0,
+      "active": 0,
+      "terminated": 0
+    },
+    "apiRequests": [],
+    "runtimeErrors": [],
+    "initialRequests": 35
+  },
+  "shared_files": {
+    "ok": true,
+    "mode": "seaweedfs",
+    "projectPath": "/GeoMap-Detector/",
+    "filesPersisted": 4,
+    "vectorEntities": 3,
+    "raster": true,
+    "jpeg": [
+      {
+        "name": "gray-gcps.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": true
+      },
+      {
+        "name": "rgb-affine.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": false
+      }
+    ],
+    "zippedShapefile": true,
+    "unsafeArchive": true,
+    "layers": 2,
+    "cancelAndRetry": true,
+    "unsupportedOriginalPreserved": true,
+    "invalidCsv": true,
+    "reload": true,
+    "restoredLayers": true,
+    "delete": true,
+    "aoiUnchanged": true,
+    "fileDetails": true,
+    "keyboardDisclosure": true,
+    "quickMap": true,
+    "focusPreservedOnRefresh": true,
+    "nativeIndexedDB": false,
+    "workers": {
+      "created": 12,
+      "active": 0,
+      "terminated": 12
+    },
+    "workersAfterReload": {
+      "created": 0,
+      "active": 0,
+      "terminated": 0
+    },
+    "apiRequests": [],
+    "runtimeErrors": [],
+    "initialRequests": 35
+  },
+  "shared_fresh_profile": {
+    "ok": true,
+    "freshBrowserProfile": true,
+    "files": 3,
+    "completed": 2,
+    "workers": {
+      "created": 0,
+      "active": 0,
+      "terminated": 0
+    },
+    "localCatalog": false,
+    "runtimeErrors": []
+  },
+  "files_checks": [
+    "native filename click opens details",
+    "native Enter toggles summary",
+    "direct map action keeps inspector collapsed",
+    "refresh preserves the expanded file and keyboard focus",
+    "drop events prevent browser file navigation",
+    "original byte preservation, TIFF/GCP/affine output and globe raster textures",
+    "failed processing/retry, unsupported original retention, reload/layer restoration and deletion"
+  ],
+  "screenshots": {
+    "directory": "outputs/workspace-design (ignored, not published)",
+    "files": [
+      "desktop-files.png",
+      "mobile-files.png",
+      "desktop-detect.png",
+      "desktop-dark.png",
+      "mobile-detect.png"
+    ],
+    "inspected": true,
+    "data": "synthetic vector/raster data, controlled basemap and inference fixtures"
+  },
+  "resource_ownership": {
+    "local_workers_created": 10,
+    "local_workers_terminated": 10,
+    "shared_workers_created": 12,
+    "shared_workers_terminated": 12,
+    "owned_native_test_services_stopped": true
+  },
+  "limits": [
+    "Local functional/layout verification; not a live-site, geospatial-accuracy or production performance benchmark.",
+    "Screenshots contain synthetic test data and controlled basemap imagery.",
+    "No storage/catalog schema, GIS output, inference model or runtime-host changes.",
+    "Public Pages commit/push/publication remains pending."
+  ],
+  "source_sha256": {
+    "frontend/index.html": "fe01332ee16dd695d822c09d5f78c7f0ae2f56596b8858ef99e6fb0c352a8ee3",
+    "frontend/workspace.css": "47e72b8bbc5455a4277a67b8d5ab794493ae03d0f8e3474d5539238daa87f022",
+    "frontend/app.js": "edc81c92e5b99f7d9fefa2c7e768a5a9731317ce1be329c43d37f14fc751f673",
+    "frontend/uploads.js": "c6e41901c9c73f7255a24a7aa40a521671b9e2e235259835eb7bcde4850038a5",
+    "scripts/write_build_info.cjs": "c7c62e8287de293341f01018b0c4b8ec7b6d69da35f6ace7b27ea071bd24ea2d",
+    ".github/workflows/pages.yml": "c45d6deae08903154b9abb0495611315a7a10410f580faff40b192c6419d3d93",
+    "tests/browser/allocation.cjs": "434ca505db41a1912765cab21a93b37a016170bdbd2ad1f957bb4b47b10f2abc",
+    "tests/browser/workspace-cases.cjs": "c3a1fb4440d196ee5248a426911d765b9fe8d4afe3b0e37027686f626e5df88b",
+    "tests/browser/browser-files.cjs": "1e402e7a3304e0693ebfb0c98289f7fd8ec9cea90ac081dab502558b74b42a3d",
+    "tests/browser/startup-offline.cjs": "afc023d6dace095e2fc3d3f868e733188817edf0ce391a4ffdb83c9d2efa76ca",
+    "tests/browser/persistence.cjs": "aa987aa76c39fb1e611f688931d4bc9d9d9f04d93c6058ab1d65ef4e73577a42"
+  }
+}

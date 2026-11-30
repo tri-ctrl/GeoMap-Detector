@@ -1,5 +1,14 @@
 GeoMap-Detector issue tracker and implementation plan
 
+**GMD-042 — Compact workspace implemented and locally verified:** floating icon
+rail with Files first, Swiss-style spacing/typography and bento controls, compact
+file rows with one inspector and direct map actions, and progressive disclosure
+across feature panels. Native keyboard/focus, light/dark, phone/short-landscape,
+map resizing and reduced-motion checks pass. **377 JavaScript / 25 Python checks**,
+browser-local/SeaweedFS GIS workflows and saved-data/map regressions pass.
+Changes are staged for publication. [Design/use](workspace-design.md) ·
+[Plan/evidence](workspace-design-tasks.md).
+
 **GMD-041 — SeaweedFS shared storage implemented and locally verified:** signed
 direct uploads store originals and processed artifacts in real SeaweedFS, with
 a durable authenticated SQLite catalog and the existing browser GIS worker.

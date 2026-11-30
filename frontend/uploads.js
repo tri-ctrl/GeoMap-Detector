@@ -4,6 +4,9 @@
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const bytes = value => value < 1024 ? `${value} B` : value < 1048576 ? `${(value / 1024).toFixed(1)} KiB` : `${(value / 1048576).toFixed(1)} MiB`;
 const abortError = () => new DOMException("Upload paused. Reselect the file to resume.", "AbortError");
+const glyphs={file:'M14 3H5v18h14V8zM14 3v5h5',raster:'M4 4h16v16H4zM4 12h16M12 4v16',vector:'m6 6 12 3-8 10zM6 3v6M3 6h6M18 6v6m-3-3h6M10 16v6m-3-3h6',folder:'M3 7V5h6l2 2h10v13H3z',map:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18',download:'M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4',close:'m6 6 12 12M18 6 6 18',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6',retry:'M20 5v6h-6M4 19v-6h6M5 9a7 7 0 0 1 12-4l3 6M4 13l3 6a7 7 0 0 0 12-4'};
+const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[name]||glyphs.file}"/></svg>`;
+const addedAt=value=>{const date=new Date(typeof value==='number'?value*1000:value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
 
 function client(base = "", fetcher = fetch) {
   base = base.trim().replace(/\/+$/, "");
@@ -177,9 +180,10 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
   const api = suppliedApi || client(apiBase), local = api.mode === 'browser', shared = api.mode === 'seaweedfs', managed = local || shared;
   let visible = false, generation = 0, timer = null, catalogOwner = null, uploadOwner = null, connectionOwner = null;
   let offset = 0, ready = false, selected = null, folders = [], rows = [], queryTimer = null;
+  let inspectedId = null;
   const folderKey='gv_directoryFolder:'+api.base;
   let folder = read(folderKey,local?'root':read('gv_directoryFolder','root')), restored = false;
-  const status = message => { $('#filesStatus').textContent = message; };
+  const status = (message,tone='info') => { $('#filesStatus').textContent = message;$('#filesStatus').dataset.tone=tone; };
   const uploadStatus = message => { $('#uploadStatus').textContent = message; };
   const selectedKey = 'gv_directoryLayers:' + api.base;
   const store = createLayerStore({ map, L, changed() {
@@ -187,7 +191,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       visible: entry.visible, opacity: entry.opacity })));
     renderActive(); renderRows(); changed();
   } });
-  const busy = value => { $('#uploadPause').hidden = !value; $('#uploadStart').disabled = value || !selected || !ready;
+  const busy = value => { $('#uploadPause').hidden = !value;$('#uploadProgress').hidden=!value; $('#uploadStart').disabled = value || !selected || !ready;
     $('#uploadFile').disabled = value; $('#directoryNew').disabled = value || !ready; };
   const parent = id => folders.find(item => item.id === id);
   function directoryPath(id) {
@@ -203,56 +207,77 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
     const chain = []; let id = folder, seen = new Set();
     while (id !== 'root' && !seen.has(id)) { seen.add(id); const item = parent(id); if (!item) break; chain.unshift(item); id = item.parent_id || 'root'; }
     $('#directoryPath').innerHTML = '<button type="button" class="btn ghost" data-directory="root">All files</button>' + chain.map(item => `<span aria-hidden="true">/</span><button type="button" class="btn ghost" data-directory="${esc(item.id)}">${esc(item.name)}</button>`).join('');
-    $('#directoryChildren').innerHTML = folders.filter(item => (item.parent_id || 'root') === folder).map(item => `<button type="button" class="directory-folder" data-directory="${esc(item.id)}"><span aria-hidden="true">▸</span> ${esc(item.name)}</button>`).join('');
+    $('#directoryChildren').innerHTML = folders.filter(item => (item.parent_id || 'root') === folder).map(item => `<button type="button" class="directory-folder" data-directory="${esc(item.id)}" title="${esc(item.name)}">${icon('folder')} ${esc(item.name)}</button>`).join('');
     panel.querySelectorAll('[data-directory]').forEach(button => button.onclick = () => openDirectory(button.dataset.directory));
     $('#uploadDirectory').textContent = (local?'Add files to ':'Upload into ') + directoryPath(folder);
   }
   function renderActive() {
-    $('#directoryLayerCount').textContent = `${store.layers().filter(entry => entry.visible).length} visible`;
+    const focusRow=document.activeElement?.closest?.('[data-layer]'),focusControl=focusRow&&['visible','zoom','remove','opacity'].find(key=>document.activeElement.hasAttribute('data-'+key));
+    const focusLayer=focusRow?.dataset.layer;
+    $('#directoryLayerCount').textContent = store.layers().filter(entry => entry.visible).length;
+    $('#filesLayerSection').hidden = !store.entries.size;
     $('#directoryActive').innerHTML = [...store.entries.values()].map(entry => `<div class="directory-layer" data-layer="${esc(entry.id)}">
-      <label class="row"><input type="checkbox" data-visible ${entry.visible ? 'checked' : ''} ${entry.ready ? '' : 'disabled'}><span style="flex:1">${esc(entry.name)}</span><span class="hint">${entry.ready ? entry.kind : 'Loading…'}</span></label>
-      <div class="row"><label class="hint" style="flex:1">Opacity <input type="range" data-opacity min="0" max="100" value="${Math.round(entry.opacity*100)}" aria-label="Opacity for ${esc(entry.name)}"></label>
-      <button type="button" class="btn" data-zoom ${entry.ready ? '' : 'disabled'}>Zoom</button><button type="button" class="btn" data-remove>Remove</button></div></div>`).join('') || '<p class="hint">Check a processed layer below to display it on the globe.</p>';
+      <label class="row"><input type="checkbox" data-visible aria-label="Show ${esc(entry.name)}" ${entry.visible ? 'checked' : ''} ${entry.ready ? '' : 'disabled'}><span title="${esc(entry.name)}">${esc(entry.name)}</span></label>
+      <button type="button" class="icon-btn" data-zoom title="Zoom to layer" aria-label="Zoom to ${esc(entry.name)}" ${entry.ready ? '' : 'disabled'}>${icon('map')}</button><button type="button" class="icon-btn" data-remove title="Remove layer" aria-label="Remove ${esc(entry.name)}">${icon('close')}</button>
+      <label class="layer-opacity"><input type="range" data-opacity min="0" max="100" value="${Math.round(entry.opacity*100)}" aria-label="Opacity for ${esc(entry.name)}"></label></div>`).join('');
     $('#directoryActive').querySelectorAll('[data-layer]').forEach(element => {
       const id = element.dataset.layer;
       element.querySelector('[data-visible]').onchange = event => store.visibility(id, event.target.checked);
       element.querySelector('[data-opacity]').onchange = event => store.opacity(id, Number(event.target.value)/100);
       element.querySelector('[data-remove]').onclick = () => store.remove(id);
-      element.querySelector('[data-zoom]').onclick = () => showLayer(store.entries.get(id).bounds).catch(error => status(error.message));
+      element.querySelector('[data-zoom]').onclick = () => showLayer(store.entries.get(id).bounds).catch(error => status(error.message,'error'));
     });
+    if(focusControl)[...$('#directoryActive').querySelectorAll('[data-layer]')].find(e=>e.dataset.layer===focusLayer)?.querySelector('[data-'+focusControl+']')?.focus({preventScroll:true});
   }
   function renderRows() {
-    $('#uploadedFiles').innerHTML = rows.map(row => `<article class="uploaded-file" data-upload="${esc(row.id)}">
-      <strong style="overflow-wrap:anywhere">${esc(row.name)}</strong><div class="hint">${esc(row.status)} · ${bytes(row.size)} · attempt ${row.attempt}</div>
-      ${row.error ? `<p class="hint" style="color:var(--bad)">${esc(row.error)}</p>` : ''}
-      ${row.status === 'uploading' ? '<p class="hint">Reselect the original file to resume.</p><button class="btn" data-action="cancel">Cancel upload</button>' : ''}
-      ${row.status === 'failed' ? '<button class="btn" data-action="retry">Retry processing</button>' : ''}
-      ${['completed','stored','failed','queued','processing'].includes(row.status)?'<button class="btn" data-action="source">Download original</button>':''}
-      ${managed&&row.status!=='processing'?'<button class="btn" data-action="remove-file">'+(shared?'Delete shared file':'Delete saved copy')+'</button>':''}
+    const focused=document.activeElement?.closest?.('[data-upload]'),focusKey=focused&&{upload:focused.dataset.upload,file:document.activeElement.closest('[data-file]')?.dataset.file,action:document.activeElement.dataset.action,summary:document.activeElement.tagName==='SUMMARY',move:document.activeElement.hasAttribute('data-move'),toggle:document.activeElement.hasAttribute('data-toggle')};
+    $('#fileCount').textContent=rows.length;
+    $('#uploadedFiles').innerHTML = rows.map(row => {const primary=row.processed_files.find(f=>f.bbox),kind=primary?.kind||row.processed_files[0]?.kind||'file',state=({completed:'Ready',stored:'Original only',failed:'Failed',uploading:'Uploading',processing:'Processing',queued:'Queued'})[row.status]||row.status;
+      return `<details class="uploaded-file" data-upload="${esc(row.id)}" data-state="${esc(row.status)}" ${inspectedId===row.id?'open':''}>
+      <summary aria-label="Details for ${esc(row.name)}"><span class="file-icon">${icon(kind)}</span><span class="file-caption"><strong title="${esc(row.name)}">${esc(row.name)}</strong><span class="file-meta"><span>${bytes(row.size)}</span><span aria-hidden="true">·</span><span class="file-state">${esc(state)}</span></span></span>${primary?`<span class="file-quick-map" data-file="${esc(primary.id)}"><button type="button" class="icon-btn" data-action="globe" title="View on map" aria-label="View ${esc(row.name)} on map">${icon('map')}</button></span>`:''}</summary>
+      <div class="file-details">
+      ${row.name.length>24?`<p class="file-fullname">${esc(row.name)}</p>`:''}
+      <dl class="file-facts"><div><dt>Format</dt><dd>${esc(row.name.split('.').at(-1).toUpperCase())}</dd></div><div><dt>Size</dt><dd>${bytes(row.size)}</dd></div><div><dt>Layers</dt><dd>${row.processed_files.length}</dd></div><div><dt>Added</dt><dd>${esc(addedAt(row.created_at))}</dd></div></dl>
+      ${row.error ? `<p class="file-error" role="status">${esc(row.error)}</p>` : ''}
+      ${row.status === 'uploading' ? '<p class="hint">Reselect the original to resume.</p><button class="btn" data-action="cancel">Cancel</button>' : ''}
+      <div class="file-actions">${row.status === 'failed' ? `<button class="btn" data-action="retry" title="Retry processing">${icon('retry')}Retry</button>` : ''}
+      ${['completed','stored','failed','queued','processing'].includes(row.status)?`<button class="btn" data-action="source" title="Download original">${icon('download')}Original</button>`:''}
+      ${managed&&row.status!=='processing'?`<button class="icon-btn danger" data-action="remove-file" title="${shared?'Delete shared file':'Delete saved copy'}" aria-label="Delete ${esc(row.name)}">${icon('trash')}</button>`:''}</div>
       ${row.processed_files.map(file => {
         const entry = store.entries.get(store.layerId(row,file)), spatial = file.bbox;
-        return `<div class="directory-result" data-file="${esc(file.id)}"><div class="row">${spatial ? `<input type="checkbox" data-toggle ${entry ? 'checked' : ''} aria-label="Show ${esc(file.name)} on globe">` : ''}<span style="flex:1">${esc(file.name)}</span><span class="pill">${esc(file.kind)}</span></div>
-        ${file.message ? `<p class="hint">${esc(file.message)}</p>` : ''}${!spatial ? '<span class="hint">No map location. Available in the directory.</span>' : ''}
-        <div class="row">${spatial ? '<button type="button" class="btn" data-action="globe">View on globe</button>' : ''}<button type="button" class="btn" data-action="download">Download</button></div></div>`;
+        return `<div class="directory-result" data-file="${esc(file.id)}"><div class="row">${spatial ? `<input type="checkbox" data-toggle ${entry ? 'checked' : ''} aria-label="Show ${esc(file.name)} on globe">` : ''}<span class="layer-name" title="${esc(file.name)}">${esc(file.name)}</span><span class="pill">${esc(file.kind)}</span></div>
+        <div class="row">${spatial ? `<button type="button" class="btn" data-action="globe">${icon('map')}Zoom to layer</button>` : '<span class="hint">No map location</span>'}<button type="button" class="btn" data-action="download" title="Download processed file">${icon('download')}Output</button></div>
+        ${file.message?`<details class="help-note"><summary>Format notes</summary><p class="hint">${esc(file.message)}</p></details>`:''}
+        ${spatial?`<details class="help-note"><summary>Extent · WGS 84</summary><div class="extent-grid">${spatial.map((v,i)=>`<span>${['West','South','East','North'][i]} ${Number(v).toFixed(5)}</span>`).join('')}</div></details>`:''}</div>`;
       }).join('')}
-      <label class="hint">Move to directory<select data-move aria-label="Directory for ${esc(row.name)}"><option value="root">/</option>${folders.map(item => `<option value="${esc(item.id)}">${esc(directoryPath(item.id).length>96?'…'+directoryPath(item.id).slice(-93):directoryPath(item.id))}</option>`).join('')}</select></label>
-      </article>`).join('') || '<p class="hint">This directory has no files. Upload a file or open a folder.</p>';
+      <label class="hint">Folder<select data-move aria-label="Directory for ${esc(row.name)}"><option value="root">/</option>${folders.map(item => `<option value="${esc(item.id)}">${esc(directoryPath(item.id).length>96?'…'+directoryPath(item.id).slice(-93):directoryPath(item.id))}</option>`).join('')}</select></label>
+      </div></details>`;}).join('') || `<div class="empty-state">${icon('folder')}<b>No files yet</b><span>Add a file to this folder.</span></div>`;
     $('#uploadedFiles').querySelectorAll('[data-upload]').forEach(element => {
       const row = rows.find(item => item.id === element.dataset.upload);
+      element.querySelector('summary').onclick=event=>{if(event.target.closest('button'))return;inspectedId=element.open?null:row.id;if(!element.open)$('#uploadedFiles').querySelectorAll('[data-upload]').forEach(other=>{if(other!==element)other.open=false;});};
+      element.ontoggle=()=>{if(element.open){if(inspectedId===row.id)return;inspectedId=row.id;$('#uploadedFiles').querySelectorAll('[data-upload]').forEach(other=>{if(other!==element)other.open=false;});}else if(inspectedId===row.id)inspectedId=null;};
       const move = element.querySelector('[data-move]'); move.value = row.folder_id || 'root';
-      move.onchange = async () => { try { await api.request(`/api/uploads/${row.id}/directory`, { method:'PATCH',body:{folder_id:move.value==='root'?null:move.value} }); await refresh(); } catch(error) { status(error.message); } };
+      move.onchange = async () => { try { await api.request(`/api/uploads/${row.id}/directory`, { method:'PATCH',body:{folder_id:move.value==='root'?null:move.value} }); await refresh(); } catch(error) { status(error.message,'error'); } };
       element.querySelectorAll('[data-toggle]').forEach(input => input.onchange = async () => {
         const file = row.processed_files.find(f => f.id === input.closest('[data-file]').dataset.file);
         if (!input.checked) return store.remove(store.layerId(row,file));
-        try { await enable(row,file,true); } catch(error) { if(error.name!=='AbortError') status(error.message); }
+        try { await enable(row,file,true); } catch(error) { if(error.name!=='AbortError') status(error.message,'error'); }
       });
-      element.querySelectorAll('[data-action]').forEach(button => button.onclick = async () => {
+      element.querySelectorAll('[data-action]').forEach(button => button.onclick = async event => {
+        event?.preventDefault();event?.stopPropagation();
         const file = row.processed_files.find(f => f.id === button.closest('[data-file]')?.dataset.file);
         button.disabled = true;
-        try { await action(button.dataset.action,row,file); } catch(error) { if(error.name!=='AbortError') status(error.message); }
+        try { await action(button.dataset.action,row,file); } catch(error) { if(error.name!=='AbortError') status(error.message,'error'); }
         finally { button.disabled = false; }
       });
     });
+    if(focusKey){
+      const element=[...$('#uploadedFiles').querySelectorAll('[data-upload]')].find(e=>e.dataset.upload===focusKey.upload);
+      const target=focusKey.summary?element?.querySelector('summary'):focusKey.move?element?.querySelector('[data-move]'):
+        focusKey.toggle?[...element?.querySelectorAll('[data-toggle]')||[]].find(e=>e.closest('[data-file]').dataset.file===focusKey.file):
+        [...element?.querySelectorAll('[data-action]')||[]].find(e=>e.dataset.action===focusKey.action&&e.closest('[data-file]')?.dataset.file===focusKey.file);
+      target?.focus({preventScroll:true});
+    }
   }
   async function payload(row,file,signal) {
     if (!['vector','raster'].includes(file.kind)) {
@@ -294,13 +319,13 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       if(owner.signal.aborted || epoch!==generation) return;
       folders=directory.items;rows=data.items;renderDirectories();renderRows();
       $('#filesPrevious').disabled=offset===0;$('#filesNext').disabled=rows.length<25;
-      status(shared?'Shared storage · files saved in SeaweedFS.':local?'Saved in this browser · files stay on this device.':'Connected · files and processing are saved on the server.');
-    } catch(error) { if(!owner.signal.aborted) status(error.message); }
+      status(shared?'Shared storage':local?'On this device':'Connected');
+    } catch(error) { if(!owner.signal.aborted) status(error.message,'error'); }
     finally { if(catalogOwner===owner)catalogOwner=null;if(visible&&epoch===generation)timer=setTimeout(refresh,5000); }
   }
   async function connect() {
     connectionOwner?.abort();const owner=connectionOwner=new AbortController(),epoch=generation;
-    ready=false;busy(Boolean(uploadOwner));status('Loading Directory Files…');
+    ready=false;busy(Boolean(uploadOwner));status('Loading…','busy');
     try {
       const health=await api.request('/api/ingestion/health',{signal:owner.signal});
       if(epoch!==generation || owner.signal.aborted)return;
@@ -311,8 +336,8 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       $('#uploadFormats').textContent=`Accepted file types: ${health.extensions.join(', ')}. ${local?'Browser limit: 128 MiB per file, 512 MiB saved total. GeoJSON/CSV/CZML and browser GDAL formats become globe layers; formats needing native decoders keep their originals for download.':'Spatial data becomes globe layers; documents and media keep their original location metadata.'}`;
       $('#filesStorageHint').textContent=local?'Files are saved and processed in this browser. Spatial outputs can be displayed together on the globe. Clearing site data removes saved copies.':'Uploads are processed on the server. Spatial outputs can be displayed together on the globe; files without coordinates remain in the directory.';
       if(shared){$('#filesStorageHint').textContent='Originals and processed files are saved in shared SeaweedFS storage. Processing runs in this browser. The directory is available from other devices with access.';$('#uploadFormats').textContent+=' Browser processing limit: 128 MiB per file.';}
-      $('#uploadStart').textContent=local?'Add and process':'Upload and process';$('#uploadPause').textContent=managed?'Stop processing':'Pause upload';
-      await refresh();
+      $('#uploadStart').textContent=local?'Add file':'Upload';$('#uploadPause').textContent='Stop';
+      await refresh();$('#fileUploadPanel').open=rows.length===0;
       if(!restored) {
         restored=true;const selection=read(selectedKey,[]).slice(0,8);
         for(const saved of selection) {
@@ -322,16 +347,22 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
           } catch(error) { if(error.name!=='AbortError')status('A saved layer could not be restored: '+error.message); }
         }
       }
-    } catch(error) { if(!owner.signal.aborted)status(error.status===404?'Directory Files needs the application services. Open the full-stack application URL.':error.message); }
+    } catch(error) { if(!owner.signal.aborted)status(error.status===404?'File service unavailable. Try Refresh.':error.message,'error'); }
     finally {if(connectionOwner===owner){connectionOwner=null;busy(Boolean(uploadOwner));}}
   }
   $('#directoryNew').onclick=async()=>{
     const input=$('#directoryName'),name=input.value.trim();if(!name)return;
-    try {await api.request('/api/directories',{method:'POST',body:{id:crypto.randomUUID(),parent_id:folder==='root'?null:folder,name}});input.value='';await refresh();}
-    catch(error){status(error.message);}
+    try {await api.request('/api/directories',{method:'POST',body:{id:crypto.randomUUID(),parent_id:folder==='root'?null:folder,name}});input.value='';$('#directoryCreate').open=false;await refresh();}
+    catch(error){status(error.message,'error');}
   };
   $('#directorySearch').oninput=()=>{clearTimeout(queryTimer);queryTimer=setTimeout(()=>{offset=0;generation++;catalogOwner?.abort();catalogOwner=null;refresh();},250);};
-  $('#uploadFile').onchange=event=>{selected=event.target.files[0]||null;busy(Boolean(uploadOwner));uploadStatus(selected?`${selected.name} · ${bytes(selected.size)}`:'Choose a file to begin.');};
+  function choose(file){selected=file||null;$('#filePickerName').textContent=selected?selected.name:'Add a file';if(selected)$('#fileUploadPanel').open=true;busy(Boolean(uploadOwner));uploadStatus(selected?bytes(selected.size):'');}
+  $('#uploadFile').onchange=event=>choose(event.target.files[0]);
+  $('#fileDrop').ondragover=event=>{event.preventDefault();if(!uploadOwner)$('#fileDrop').classList.add('over');};
+  $('#fileDrop').ondragleave=()=>$('#fileDrop').classList.remove('over');
+  const acceptDrop=event=>{event.preventDefault();event.stopPropagation();$('#fileDrop').classList.remove('over');if(!uploadOwner)choose(event.dataTransfer?.files[0]);};
+  $('#fileDrop').ondrop=$('#fileUploadPanel').ondrop=acceptDrop;
+  $('#fileUploadPanel').ondragover=event=>{if(!uploadOwner&&Array.from(event.dataTransfer?.types||[]).includes('Files')){event.preventDefault();$('#fileUploadPanel').open=true;}};
   $('#uploadPause').onclick=()=>uploadOwner?.abort();
   $('#uploadStart').onclick=async()=>{
     if(!selected||uploadOwner||!ready)return;
@@ -340,7 +371,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       if(managed){
         $('#uploadProgress').value=0;
         const row=await api.add(file,{folder_id:target==='root'?null:target,signal:owner.signal,onProgress:(message,value)=>{uploadStatus(message);$('#uploadProgress').value=value;}});
-        $('#uploadProgress').value=100;uploadStatus(shared?'Original and processed files saved in shared storage.':row.status==='stored'?'Original saved in this browser. See its format/location details below.':'File saved and processed in this browser.');selected=null;$('#uploadFile').value='';openDirectory(row.folder_id||'root');return;
+        $('#uploadProgress').value=100;uploadStatus(row.status==='stored'?'Original saved.':'File ready.');selected=null;$('#uploadFile').value='';$('#filePickerName').textContent='Add a file';$('#fileUploadPanel').open=false;openDirectory(row.folder_id||'root');return;
       }
       uploadStatus('Checking file and resumable upload…');const hash=await fingerprint(file);if(owner.signal.aborted)throw abortError();
       const sessions=read('gv_uploadSessions',{}),key=api.base+':'+target+':'+hash;
@@ -351,7 +382,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       if(session.status==='uploading')await uploadFile({api,file,session,signal:owner.signal,onProgress:(done,total)=>{
         $('#uploadProgress').value=done/total*100;uploadStatus(`Uploading ${bytes(done)} of ${bytes(total)} (${Math.floor(done/total*100)}%)`);
       }});
-      delete sessions[key];save('gv_uploadSessions',sessions);uploadStatus('Upload complete. Processing continues in this directory.');selected=null;$('#uploadFile').value='';
+      delete sessions[key];save('gv_uploadSessions',sessions);uploadStatus('Processing…');selected=null;$('#uploadFile').value='';$('#filePickerName').textContent='Add a file';$('#fileUploadPanel').open=false;
       openDirectory(session.folder_id||'root');
     } catch(error){uploadStatus(managed?(error.name==='AbortError'?'Processing stopped. Any saved original remains available in this directory.':error.message):error.name==='AbortError'?'Upload paused. Reselect the same file to resume.':error.message+' Reselect the same file to retry.');if(managed)await refresh();}
     finally{if(uploadOwner===owner)uploadOwner=null;busy(false);}
@@ -361,7 +392,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
   $('#filesPrevious').onclick=()=>{offset=Math.max(0,offset-25);refresh();};$('#filesNext').onclick=()=>{offset+=25;refresh();};
   renderDirectories();renderActive();
   return { layers:store.layers, diagnostics:()=>({...store.diagnostics(),mode:api.mode||'remote',processing:api.diagnostics?.().active||0,workers:api.diagnostics?.().workers||null}),
-    select(id,index){const entry=store.entries.get(id);if(entry)status(`${entry.name} · ${entry.fc?.features[index]?.properties?.name||'feature '+(index+1)}`);},
+    select(id,index){const entry=store.entries.get(id);if(entry){inspectedId=entry.uploadId;(async()=>{if(!rows.some(r=>r.id===entry.uploadId)){const row=await api.request('/api/uploads/'+entry.uploadId);openDirectory(row.folder_id||'root');}else renderRows();status(entry.fc?.features[index]?.properties?.name||entry.name);})().catch(error=>status(error.message,'error'));}},
     show(){visible=true;ready?refresh():connect();},
     hide(){visible=false;generation++;clearTimeout(timer);clearTimeout(queryTimer);catalogOwner?.abort();catalogOwner=null;connectionOwner?.abort();connectionOwner=null;},
     suspend(){this.hide();ready=false;uploadOwner?.abort();api.suspend?.();const selection=read(selectedKey,[]);store.clear();save(selectedKey,selection);restored=false;}

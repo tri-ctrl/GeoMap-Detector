@@ -60,7 +60,7 @@ const DB = window.GVStorage?.create({ onState: state => {
 function renderStorage() {
   $("#storageStatus").textContent = !persistenceReady ? "Opening device storage…" : storageError ? "Not saved · " + storageError.message
     : readOnly ? "Read only · close the other tab and reload to edit." : !durable ? "Session only · storage unavailable. Export before closing."
-    : pendingWrites.length ? "Saving on this device…" : "Saved on this device · IndexedDB";
+    : pendingWrites.length ? "Saving on this device…" : "Saved on this device";
   $("#storageRetry").hidden = !storageError || readOnly;
   renderQueueState();
   for (const id of ["fileIn", "loadSample", "clearAoi", "drawRect", "drawPoly", "onnxIn", "customNames", "annRect", "annPoly", "acceptAll", "saveAnn"])
@@ -195,14 +195,26 @@ applyTheme(store.get("theme", null));
 $("#themeBtn").onclick = () => { const dark = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim().startsWith("#0"); const t = dark ? "light" : "dark"; applyTheme(t); store.set("theme", t); };
 
 // ---------------------------------------------------------------- tabs
-const TITLES = { aoi:["Areas of interest","Import airports, ports and bases, or draw them on the map."],
-  img:["Esri Wayback imagery","Every World Imagery release since 2014, chosen per AOI."],
-  det:["Object detection","Oriented boxes for aircraft, ships and more on each AOI clip."],
+const TITLES = { aoi:["Areas","Import or draw areas."],
+  img:["Imagery","Explore Wayback dates."],
+  det:["Detect","Models and processing."],
   res:["Results","Counts and clipped imagery per AOI and imagery date."],
   ann:["Annotate","Review predictions, fix classes and shapes, draw what the model missed."],
   trn:["Train","Turn reviewed objects into a training set and a better model."],
   exp:["Export","GeoJSON and AOI-clipped images for every location and date."],
-  files:["Directory Files","Browse files and display processed raster and vector layers on the globe."] };
+  files:["Files","Your files and map layers."] };
+let workspaceResizeTimer = null;
+let workspaceSizeObserver = null;
+function setWorkspaceExpanded(expanded) {
+  $('.app').classList.toggle('panel-collapsed', !expanded);
+  $('#workspacePanel').inert = !expanded;
+  $('#workspacePanel').setAttribute('aria-hidden', String(!expanded));
+  $('#panelCollapse').setAttribute('aria-expanded', String(expanded));
+  if(!expanded)document.querySelector('.rail [aria-selected="true"]')?.focus();
+  clearTimeout(workspaceResizeTimer);
+  workspaceResizeTimer=setTimeout(()=>{workspaceResizeTimer=null;map.invalidateSize(false);scene.render();},220);
+}
+$('#panelCollapse').onclick=()=>setWorkspaceExpanded(false);
 let filesController = null, filesLoading = null, filesOpening = null;
 async function openFiles() {
   if (!filesLoading) filesLoading = new Promise((resolve, reject) => {
@@ -245,7 +257,8 @@ function showTab(id) {
   if (id !== "ann") closeLegacyReviews();
   if (id !== "res" && comparing()) exitComparison();
   closeRunAoiPanel({ restoreFocus: false });
-  $$(".rail [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === id));
+  if($('.app').classList.contains('panel-collapsed'))setWorkspaceExpanded(true);
+  $$(".rail [data-tab]").forEach(b => {b.setAttribute("aria-selected", b.dataset.tab === id);b.tabIndex=b.dataset.tab===id?0:-1;});
   $$(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + id));
   $("#panelTitle").textContent = TITLES[id][0]; $("#panelSub").textContent = TITLES[id][1];
   if (id === "res") loadJobs(); if (id === "trn") loadAnnStats();
@@ -254,9 +267,16 @@ function showTab(id) {
   store.set("tab", id);
 }
 $$(".rail [data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$$(".rail [data-tab]").forEach(b => b.onkeydown = event => {
+  const tabs=$$(".rail [data-tab]"),index=tabs.indexOf(b),keys=['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','Home','End'];
+  if(!keys.includes(event.key))return;event.preventDefault();
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(['ArrowDown','ArrowRight'].includes(event.key)?1:-1)+tabs.length)%tabs.length;
+  showTab(tabs[next].dataset.tab);tabs[next].focus();
+});
 
 // ---------------------------------------------------------------- map
 const map = L.map("map", { zoomControl: false }).setView([25.25, 55.36], 11);
+if(window.ResizeObserver){workspaceSizeObserver=new window.ResizeObserver(entries=>{for(const entry of entries)entry.target.style.setProperty('--map-height',entry.contentRect.height+'px');});workspaceSizeObserver.observe($('.mapwrap'));}
 // Map-owned panes keep rebuilt AOI paths below selectable detections.
 map.createPane("gmd-aois").style.zIndex = "410";
 map.createPane("gmd-detections").style.zIndex = "430";
@@ -349,7 +369,7 @@ async function setMapMode(mode, { restoreEdit = true, restoreCamera = true } = {
     await scene.open({ center: map.getCenter(), zoom: map.getZoom() }, sceneData());
     if (epoch !== mapModeGeneration || !pageActive) return;
     mapMode = "3d"; $(".mapwrap").classList.add("scene-open");
-    $("#mapModeStatus").textContent = "Drag to explore · right-drag to tilt · drawing and comparison open in 2D.";
+    $("#mapModeStatus").textContent = "3D · drag to explore";
     syncScene(); renderMapMode();
     if ($("#mapTerrain").value === "esri") scene.terrain(true);
   } catch (error) {
@@ -487,7 +507,7 @@ async function checkApi() {
     S.online = true; $("#apiDot").className = "dot on";
     $("#apiTxt").textContent = "Server connected" + (j.detector ? " · detector ready" : " · detector not installed");
   } catch { S.online = false; }
-  if (!S.online) { $("#apiDot").className = "dot off"; $("#apiTxt").textContent = "No server connected. Everything runs in this browser."; }
+  if (!S.online) { $("#apiDot").className = "dot off"; $("#apiTxt").textContent = "Browser processing"; }
   updEngineUI();
 }
 function updEngineUI() {
@@ -565,7 +585,7 @@ function renderAois() {
     it.onclick = e => { if (e.target.closest("[data-del],[data-ren],[data-aoi-zoom]")) return; selectAoi(i); };
     list.append(it);
   });
-  if (!S.aois.length) list.innerHTML = `<div class="item"><span></span><span class="s">No AOIs yet. Import a file, draw one, or load the UAE sample (6 airports and ports).</span><span></span></div>`;
+  if (!S.aois.length) list.innerHTML = `<div class="empty-state"><b>No areas yet</b><span>Import a file or draw on the map.</span></div>`;
   list.querySelectorAll("[data-del]").forEach(b => { b.disabled = readOnly; b.onclick = () => { if (readOnly) return; S.aois.splice(+b.dataset.del, 1); S.activeAoi = null; saveAois(); renderAois(); }; });
   list.querySelectorAll("[data-ren]").forEach(b => { b.disabled = readOnly; b.onclick = () => { if (!readOnly) renameAoi(+b.dataset.ren, b.closest(".item")); }; });
   list.querySelectorAll("[data-aoi-zoom]").forEach(button => button.onclick = () => zoomToAoi(Number(button.dataset.aoiZoom)));
@@ -603,8 +623,8 @@ function renderAllocationPreflight() {
     if (!chosen.length) { output.textContent = "Select AOIs to estimate their processing footprint."; return false; }
     const plans = chosen.map(aoi => ({ name: aoi.properties.name, plan: window.GVProcessing.estimateRaster(aoi.geometry, Number($("#zoom").value), options) }));
     output.innerHTML = plans.map(({ name, plan }) => `<div>${esc(name)} · z${plan.requestedZoom}${plan.zoomReduced ? " → z" + plan.zoom : ""} · ${plan.width}×${plan.height} px · ${plan.tiles} tiles · ${(plan.pixels / 1e6).toFixed(2)} MP · estimated ${(plan.estimatedBytes / 1048576).toFixed(1)} MiB${plan.allowed ? "" : `<br><span style="color:var(--bad)">${esc(plan.violations[0].message)}</span>`}</div>`).join("");
-    return plans.every(({ plan }) => plan.allowed);
-  } catch (error) { output.textContent = error.message; return false; }
+    const allowed=plans.every(({ plan }) => plan.allowed);if(!allowed){const settings=output.closest?.('details');if(settings)settings.open=true;}return allowed;
+  } catch (error) { output.textContent = error.message;const settings=output.closest?.('details');if(settings)settings.open=true;return false; }
 }
 for (const id of ["rasterMP", "rasterSide", "rasterMemory", "zoom", "maxTiles", "detectOn", "tifOn", "pngOn"]) $("#" + id).onchange = () => {
   try { browserLimits = readBrowserLimits(); store.set("rasterLimits", browserLimits); } catch {}
@@ -887,6 +907,7 @@ function renderClasses() {
 }
 function renderLegend() {
   const used = [...S.wantClasses].slice(0, 8);
+  $('#classSelection').textContent=used.length?used.slice(0,3).map(c=>c.replace(/_/g,' ')).join(' · ')+(S.wantClasses.size>3?' +'+(S.wantClasses.size-3):''):'None selected';
   $("#legend").innerHTML = '<span class="label">Classes</span>' + used.map(c => `<span><span class="sw" style="background:${color(c)}"></span>${esc(c.replace(/_/g, " "))}</span>`).join("");
   $("#legend").hidden = !used.length;
 }
@@ -938,6 +959,7 @@ function jlog(job, msg) { job.log.push(`${new Date().toTimeString().slice(0, 8)}
 function selectBrowserJob(id) {
   const job = BJOBS[id]; if (!job) return;
   selectedBrowserJobId = id; ++viewEpoch; renderBrowserQueue();
+  const activity=logEl.closest?.('details');if(activity)activity.open=true;
 }
 function viewBrowserResults(id) {
   if (!BJOBS[id]) return;
@@ -2129,7 +2151,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "Escape") { e.preventDefault(); closeRunAoiPanel(); }
     return;
   }
-  if (e.target.matches("input,select,textarea,button")) return;
+  if (e.target.matches("input,select,textarea,button") || e.target.closest?.('summary,a,[contenteditable="true"]')) return;
   const k = e.key.toLowerCase();
   if (k === "a") setStatus("verified"); else if (k === "r") setStatus("rejected"); else if (k === "n") nextPending();
   else if (k === "e") editShape(); else if (k === "delete" || k === "backspace") delSel();
@@ -2170,7 +2192,7 @@ async function runDataset(toFile = false) {
   } catch (e) { if (pageActive) toast(e.name === "AbortError" ? "Dataset export cancelled. Saved reviews are kept." : e.message, 5000); }
   finally {
     await destination?.abort(); datasetOperation = null; task.finish(); $("#cancelDataset").hidden = true;
-    datasetExportRunning = false; btn.disabled = false; btn.textContent = "Download training dataset";
+    datasetExportRunning = false; btn.disabled = false; btn.textContent = "Export dataset";
     renderBrowserQueue(); drainBrowserQueue();
   }
 }
@@ -2317,7 +2339,7 @@ async function runJobExport({ toFile = false, clipOnly = false } = {}) {
     finally {
       await destination?.abort();
       if (BJOBS[id]) BJOBS[id].exporting = false; exportOperation = null; task.finish();
-      btn.disabled = false; btn.textContent = "Download job zip"; $("#cancelExport").hidden = true;
+      btn.disabled = false; btn.textContent = "Download package"; $("#cancelExport").hidden = true;
     }
   } else if (S.online) window.location.href = api(`/api/jobs/${id}/export`);
 }
@@ -2433,6 +2455,8 @@ $("#deleteJob").onclick = async () => {
   finally { job.deleting = false; renderStorage(); drainBrowserQueue(); }
 };
 window.addEventListener("pagehide", () => {
+  clearTimeout(workspaceResizeTimer);workspaceResizeTimer=null;
+  workspaceSizeObserver?.disconnect();
   filesController?.suspend();
   E.build.cancel(); buildInfoRequested = false;
   setMapMode("2d", { restoreEdit: false, restoreCamera: false }); coordinateOwner?.abort(); closeMapOptions();
@@ -2464,6 +2488,7 @@ window.addEventListener("pagehide", () => {
   }
 });
 window.addEventListener("pageshow", async event => {
+  workspaceSizeObserver?.observe($('.mapwrap'));
   if (!event.persisted) return;
   pageActive = true; loadReleases({ revalidate: true });
   if ($("#tab-files").classList.contains("on")) openFiles().catch(error => toast(error.message));

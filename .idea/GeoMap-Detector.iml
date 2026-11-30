@@ -7,6 +7,7 @@
       <sourceFolder url="file://$MODULE_DIR$/.runtime/venvs/processor/lib/python3.12/site-packages" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/.runtime/venvs/services/lib/python3.12/site-packages" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/services/common" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/services/file-storage" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/services/ingestion" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/services/upload-api" isTestSource="false" />
     </content>

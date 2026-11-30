@@ -26,6 +26,8 @@ jobs:
         run: node --test tests/*.test.cjs
       - name: Test Files on a static Pages site without an API
         run: node tests/browser/browser-files.cjs
+      - name: Test workspace navigation, disclosure, map resizing and responsive layout
+        run: node tests/browser/allocation.cjs --workspace
       - name: Test map-first startup, cached dates and request recovery in Chromium
         run: node tests/browser/startup-offline.cjs
       - name: Test native IndexedDB recovery and exports in Chromium

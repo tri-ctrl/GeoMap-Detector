@@ -11,7 +11,7 @@ const { createHash } = require('node:crypto');
 const { withChrome } = require('./chrome.cjs');
 const root = path.resolve(__dirname, '../..'), base = 'https://tri-ctrl.github.io/GeoMap-Detector/';
 const forceWasm = process.argv.includes('--wasm');
-const names = ['index.html', 'app.js', 'engine.js', 'map-view.js', 'comparison.js', 'storage.js', 'streaming.js', 'processing.js', 'processing-worker.js'];
+const names = ['workspace.css', 'index.html', 'app.js', 'engine.js', 'map-view.js', 'comparison.js', 'storage.js', 'streaming.js', 'processing.js', 'processing-worker.js'];
 const sources = Object.fromEntries(names.map(file => [file, fs.readFileSync(path.join(root, 'frontend', file), 'utf8')]));
 const dxb = JSON.parse(fs.readFileSync(path.join(root, 'frontend/sample_aois/uae_airports_ports.geojson'))).features.find(feature => feature.properties.name === 'DXB');
 const results = { checkedAt: new Date().toISOString(), mode: 'Local source overrides; live provider/model assets; not deployed verification',
@@ -28,7 +28,7 @@ const results = { checkedAt: new Date().toISOString(), mode: 'Local source overr
       const file = request.url === base ? 'index.html' : new URL(request.url).pathname.split('/').pop();
       overrides.add(file);
       page('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [
-        { name: 'Content-Type', value: file.endsWith('.html') ? 'text/html' : 'application/javascript' }, { name: 'Cache-Control', value: 'no-store' },
+        { name: 'Content-Type', value: file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'application/javascript' }, { name: 'Cache-Control', value: 'no-store' },
       ], body: Buffer.from(sources[file]).toString('base64') }).catch(error => errors.push(error.message));
     });
     await page('Fetch.enable', { patterns: names.map(file => ({ urlPattern: file === 'index.html' ? base : base + file + '*' })) });

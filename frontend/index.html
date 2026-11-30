@@ -3,226 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GeoVision Annotator</title>
+<title>GeoMap · Workspace</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Martian+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<style>
-/* Layout: full-bleed map, left operations rail (tabs) + panel; on phones the panel becomes a bottom sheet.
-   Palette: aeronautical chart — deep slate navy, runway amber accent, sea cyan for maritime. */
-:root{
-  --bg:#eef1f4; --panel:#ffffff; --panel-2:#f5f7f9; --line:#d7dde4; --fg:#16202b; --muted:#5c6b7a;
-  --accent:#d98a00; --accent-ink:#1b1300; --sea:#0b8fb3; --ok:#1f8a4c; --warn:#b26a00; --bad:#c23b3b;
-  --rail:#16202b; --rail-fg:#c9d3dd; --shadow:0 6px 24px rgba(16,28,40,.14);
-  --f-ui:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"Martian Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0c1219; --panel:#131c26; --panel-2:#18232f; --line:#253342; --fg:#e3e9ef; --muted:#8c9bab;
-  --accent:#f2a516; --accent-ink:#1b1300; --sea:#33b8dc; --ok:#4cc27e; --warn:#e9a23b; --bad:#ef6a6a;
-  --rail:#080d13; --rail-fg:#9fb0c1; --shadow:0 6px 24px rgba(0,0,0,.5); color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0c1219; --panel:#131c26; --panel-2:#18232f; --line:#253342; --fg:#e3e9ef; --muted:#8c9bab;
-  --accent:#f2a516; --accent-ink:#1b1300; --sea:#33b8dc; --ok:#4cc27e; --warn:#e9a23b; --bad:#ef6a6a;
-  --rail:#080d13; --rail-fg:#9fb0c1; --shadow:0 6px 24px rgba(0,0,0,.5); color-scheme:dark}
-
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--f-ui);overflow:hidden}
-.app{display:grid;grid-template-columns:64px 380px 1fr;height:100%}
-.rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:4px;padding-block:10px;
-  padding-top:calc(10px + env(safe-area-inset-top,0px))}
-.brand{width:40px;height:40px;border-radius:10px;background:var(--accent);display:grid;place-items:center;margin-bottom:10px}
-.rail button{width:52px;padding:8px 0 6px;border:0;border-radius:10px;background:none;color:var(--rail-fg);cursor:pointer;
-  font:600 9.5px/1.1 var(--f-ui);letter-spacing:.04em;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:4px}
-.rail button svg{width:20px;height:20px}
-.rail button:hover{background:rgba(255,255,255,.06)}
-.rail button[aria-selected="true"]{background:rgba(242,165,22,.14);color:var(--accent)}
-.rail .spacer{flex:1}
-.panel{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.panel header{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
-.panel h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
-.panel header p{margin:4px 0 0;color:var(--muted);font-size:12.5px}
-.tab{display:none;flex:1;overflow:auto;padding:14px 18px 24px}
-.tab.on{display:flex;flex-direction:column;gap:14px}
-.sec{display:flex;flex-direction:column;gap:8px}
-.label{font:600 10.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row > *{min-width:0}
-.btn{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);border-radius:8px;
-  padding:7px 11px;font:600 13px var(--f-ui);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-.btn:hover{border-color:var(--muted)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.primary:hover{filter:brightness(1.06)}
-.btn.ghost{background:none}
-.btn.danger{color:var(--bad)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.btn:focus-visible,.rail button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn.wide{width:100%;justify-content:center;padding:10px}
-input[type=text],input[type=number],input[type=search],select{width:100%;padding:7px 9px;border:1px solid var(--line);
-  border-radius:8px;background:var(--panel-2);color:var(--fg);font:13px var(--f-ui)}
-input[type=range]{width:100%;accent-color:var(--accent)}
-.mono{font-family:var(--f-mono);font-size:11.5px;font-variant-numeric:tabular-nums}
-.muted{color:var(--muted)}
-.hint{font-size:12px;color:var(--muted)}
-.drop{border:1.5px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--muted);font-size:12.5px;cursor:pointer}
-.drop.over{border-color:var(--accent);color:var(--fg);background:var(--panel-2)}
-.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);cursor:pointer}
-.item:first-child{border-top:0}
-.item:hover{background:var(--panel-2)}
-.item.active{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--accent)}
-.item .t{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.item .s{font-size:11.5px;color:var(--muted)}
-.icon-btn{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px;border-radius:6px}
-.icon-btn:hover{color:var(--fg);background:var(--panel-2)}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg label{text-align:center;padding:7px 4px;font-weight:600;font-size:12.5px;cursor:pointer;border-left:1px solid var(--line)}
-.seg label:first-child{border-left:0}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg input:checked + span{color:var(--accent)}
-.seg label:has(input:checked){background:var(--panel-2);box-shadow:inset 0 -2px 0 var(--accent)}
-.releases{max-height:280px;overflow:auto}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 6px;font-size:12.5px;cursor:pointer;user-select:none}
-.chip input{accent-color:var(--accent);margin:0}
-.chip .sw{width:10px;height:10px;border-radius:3px}
-.chip:has(input:checked){border-color:var(--muted);background:var(--panel-2)}
-.bar{height:6px;border-radius:99px;background:var(--panel-2);overflow:hidden;border:1px solid var(--line)}
-.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
-.log{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-word}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-th{text-align:left;font:600 10.5px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line)}
-td{padding:7px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{background:var(--panel-2)}
-.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
-.run-aoi-panel{flex:1;min-height:0;overflow:auto;padding:14px 18px 24px;display:flex;flex-direction:column;gap:12px}
-.run-aoi-panel[hidden]{display:none}
-.run-aoi-panel h2{margin:0;font-size:16px}
-.run-aoi-panel .tablewrap{flex-shrink:0;max-height:42vh;overflow:auto}
-.run-aoi-panel th{position:sticky;top:0;background:var(--panel)}
-.run-aoi-panel td:nth-child(2){overflow-wrap:anywhere}
-.run-aoi-panel td:first-child,.run-aoi-panel td:last-child{width:1%;white-space:nowrap}
-#compareControls[hidden],#resultJobControls[hidden],#compareMap[hidden],#timelineControls[hidden],#timelinePlayer[hidden],#timelineSettings[hidden],#compareKindRow[hidden],#trendSec[hidden],.compare-check[hidden]{display:none}
-.timeline-map .compare-line,.timeline-map .compare-handle,.timeline-map .compare-badge.right{display:none}
-.timeline-map .compare-badge.left{max-width:calc(100% - 24px)}
-.timeline-dates{display:flex;justify-content:space-between;gap:8px;font:11px var(--f-mono);color:var(--muted)}
-.timeline-current{font:12px var(--f-mono);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.timeline-player{position:absolute;z-index:700;left:50%;bottom:28px;transform:translateX(-50%);width:min(620px,calc(100% - 24px));padding:12px 14px;display:flex;flex-direction:column;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.timeline-player .hint{margin:0;font-size:11px}
-.timeline-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.timeline-toolbar .label{flex:1}
-.timeline-toolbar .btn{padding:5px 10px}
-.timeline-player input[type=range]{margin:3px 0}
-.timeline-settings{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(340px,100%);max-height:min(390px,calc(100dvh - 260px));overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.timeline-setting{display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:8px;font-size:12px}
-.timeline-sample{height:72px;position:relative;overflow:hidden;border-radius:8px;background:var(--panel-2);border:1px solid var(--line)}
-.timeline-sample-layer{position:absolute;inset:0;background:var(--panel-2);overflow:hidden}
-.timeline-sample-layer svg{width:100%;height:100%;display:block}
-.timeline-sample-layer.after{opacity:0}
-.mapwrap.timeline-open .hud{display:none}
-.compare-map{position:absolute;inset:0;z-index:650;pointer-events:none;overflow:hidden;--compare-x:50%}
-.compare-line{position:absolute;top:0;bottom:0;left:var(--compare-x);width:2px;background:#fff;box-shadow:0 0 3px #16202b}
-.compare-handle{position:absolute;left:var(--compare-x);top:50%;transform:translate(-50%,-50%);width:40px;height:48px;justify-content:center;pointer-events:auto;touch-action:none;cursor:ew-resize;background:var(--panel);box-shadow:var(--shadow)}
-.compare-badge{position:absolute;top:12px;max-width:42%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow);font-size:12px;overflow-wrap:anywhere}
-.compare-badge.left{left:12px}.compare-badge.right{right:12px}
-#resTable .model{font-size:11px;overflow-wrap:anywhere}
-.pill{display:inline-block;padding:1px 7px;border-radius:99px;font:600 11px var(--f-ui);border:1px solid currentColor}
-.pill.predicted{color:var(--muted)} .pill.verified{color:var(--ok)} .pill.corrected{color:var(--sea)}
-.pill.manual{color:var(--accent)} .pill.rejected{color:var(--bad)}
-.card{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--panel-2)}
-.queue-section,.queue-job{flex-shrink:0}
-.job-queue{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;flex-shrink:0}
-.queue-job{min-height:min-content}
-.queue-section #queueStatus{white-space:nowrap}
-#cancelBtn[hidden],#namesRow[hidden],#customRow[hidden]{display:none}
-.queue-job.selected{border-color:var(--accent)}
-.queue-model{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px}
-#uploadPause[hidden]{display:none}
-#uploadProgress{accent-color:var(--accent)}
-.uploaded-file{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--line);border-radius:10px}
-.directory-folder{display:flex;gap:8px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--panel-2);color:var(--fg);font:600 13px var(--f-ui);cursor:pointer}
-.directory-layer,.directory-result{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:8px}
-#directoryPath{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
-#directoryPath .btn{padding:4px}
-#directoryActive:empty{display:none}
-.queue-job .btn{padding:5px 8px;font-size:11px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
-.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--f-mono);font-size:11.5px}
-.kbd{font:500 10.5px var(--f-mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px}
-.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)} .dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
-.spark{width:100%;height:auto}
-.trend-bar{cursor:pointer;outline:none}
-.trend-bar:hover .trend-fill,.trend-bar:focus-visible .trend-fill{fill:var(--sea)}
-.trend-bar.selected .trend-fill{stroke:var(--fg);stroke-width:2}
-.trend-bar:focus-visible .trend-hit{stroke:var(--sea);stroke-width:2}
-#map{height:100%;background:var(--bg)}
-#map3d{position:absolute;inset:0;z-index:450;background:var(--bg);opacity:0;pointer-events:none}
-.mapwrap.scene-open #map3d{opacity:1;pointer-events:auto}
-#map3d[hidden]{display:none}
-.map-options{position:absolute;z-index:760;right:12px;top:12px;display:flex;gap:5px;align-items:center;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:var(--shadow)}
-.map-options .btn{padding:5px 9px;font-size:12px}
-.map-options .btn[aria-pressed=true]{background:var(--accent);color:var(--bg)}
-.map-options-panel{position:absolute;right:0;top:calc(100% + 7px);width:300px;max-width:calc(100vw - 28px);max-height:min(440px,calc(100dvh - 185px));overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:var(--shadow)}
-.map-options-panel[hidden]{display:none}
-.map-options-panel label{display:flex;flex-direction:column;gap:4px;font-size:12px}
-.map-mode-status{position:absolute;z-index:490;left:12px;right:12px;bottom:66px;pointer-events:none;text-align:center}
-.map-mode-status:not(:empty){padding:7px 10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12px}
-.mapwrap.scene-open .leaflet-container{visibility:hidden}
-.mapwrap.scene-open .legend{z-index:500}
-.mapwrap.scene-open .cesium-viewer-bottom{left:auto;right:0;max-width:55%;font-size:10px}
-.mapwrap.scene-open .hud{bottom:38px}
-.mapwrap.scene-open .map-mode-status{bottom:96px}
-@media(min-width:1100px){.map-search{max-width:calc(100% - 275px)}}
-@media(max-width:1099px){.map-options{top:62px}.mapwrap .legend,.mapwrap .compare-badge{top:112px}}
-.mapwrap{position:relative;min-width:0}
-.map-search{position:absolute;z-index:750;left:56px;top:12px;width:min(360px,calc(100% - 70px));font-size:13px}
-.map-search:focus-within{z-index:780}
-.map-search-form{display:flex;align-items:center;gap:2px;padding:4px 6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
-.map-search-form:focus-within{border-color:var(--accent)}
-.map-search-form input{flex:1;min-width:0;border:0;background:transparent;padding:8px 6px}
-.map-search-form input::-webkit-search-cancel-button{display:none}
-.map-search-form .icon-btn{display:grid;place-items:center;flex:0 0 30px;height:32px}
-.map-search-form .icon-btn[hidden],.map-search-popup[hidden]{display:none}
-.map-search-popup{margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:var(--shadow);overflow:auto;max-height:min(360px,calc(100dvh - 100px))}
-.map-search-option{display:flex;align-items:center;gap:9px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);padding:11px 12px;text-align:left;font:13px var(--f-ui);cursor:pointer;overflow-wrap:anywhere}
-.map-search-option span{min-width:0}
-.map-search-option:hover,.map-search-option[aria-selected=true]{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--accent)}
-.map-search-option:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.map-search-hint,.map-search-status{font-size:11.5px;color:var(--muted);padding:8px 12px;margin:0;overflow-wrap:anywhere}
-.map-search-hint{border-top:1px solid var(--line);display:flex;gap:5px;justify-content:space-between;flex-wrap:wrap}
-.map-search-hint a{color:var(--sea)}
-.map-search-status:empty{display:none}
-.hud{position:absolute;z-index:500;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
-  padding:8px 12px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 24px)}
-.hud b{font-weight:600}
-.legend{position:absolute;z-index:500;right:12px;top:74px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:var(--shadow);font-size:12px;display:flex;flex-direction:column;gap:3px}
-.compare-badge{top:74px}
-.legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.toast{position:fixed;z-index:2000;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:8px;font-weight:600;font-size:13px;box-shadow:var(--shadow)}
-.leaflet-container{font-family:var(--f-ui)}
-.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--fg)}
-.inline-form{display:grid;grid-template-columns:1fr auto auto;gap:6px}
-@media (max-width:820px){
-  .app{grid-template-columns:1fr;grid-template-rows:1fr auto auto}
-  .mapwrap{grid-row:1}
-  .panel{grid-row:2;max-height:46vh;border-right:0;border-top:1px solid var(--line)}
-  .rail{grid-row:3;flex-direction:row;justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));overflow-x:auto}
-  .rail .brand,.rail .spacer{display:none}
-  .rail button{width:auto;min-width:46px;padding:6px 4px}
-  .legend{display:none}
-  .map-search-popup{max-height:min(260px,calc(54dvh - 130px))}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-@media (max-width:820px) and (max-height:550px){
-  .timeline-player{padding:8px 10px;gap:4px}
-  .timeline-player .timeline-current{-webkit-line-clamp:1;font-size:11px}
-  .timeline-player .timeline-dates,#timelineStatus{display:none}
-  .timeline-toolbar .btn{font-size:12px;padding:4px 8px}
-}
-</style>
+<link rel="stylesheet" href="workspace.css">
 </head>
 <body>
 <div class="app">
@@ -230,75 +16,73 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
     <div class="brand" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1b1300" stroke-width="2"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M8 12h8M12 8v8"/></svg>
     </div>
-    <button role="tab" data-tab="aoi" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5l6-2 4 2 6-2v16l-6 2-4-2-6 2z"/><path d="M10 3v16M14 5v16"/></svg>AOIs</button>
-    <button role="tab" data-tab="img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Wayback</button>
-    <button role="tab" data-tab="det"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M12 7l1.5 4H18l-4 2.5 1.5 4.5L12 15l-3.5 3 1.5-4.5L6 11h4.5z"/></svg>Detect</button>
-    <button role="tab" data-tab="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Results</button>
-    <button role="tab" data-tab="ann"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Annotate</button>
-    <button role="tab" data-tab="trn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><circle cx="12" cy="6" r="2"/></svg>Train</button>
-    <button role="tab" data-tab="exp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Export</button>
-    <button role="tab" data-tab="files" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>Files</button>
+    <button role="tab" data-tab="files" aria-selected="false" aria-label="Files" title="Files" aria-controls="tab-files" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7V5h6l2 2h10v13H3zM7 12h10"/></svg><span class="rail-label">Files</span></button>
+    <button role="tab" data-tab="aoi" aria-selected="true" aria-label="Areas" title="Areas" aria-controls="tab-aoi" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5l6-2 4 2 6-2v16l-6 2-4-2-6 2z"/><path d="M10 3v16M14 5v16"/></svg><span class="rail-label">Areas</span></button>
+    <button role="tab" data-tab="img" aria-label="Imagery" title="Imagery" aria-controls="tab-img" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="rail-label">Imagery</span></button>
+    <button role="tab" data-tab="det" aria-label="Detect" title="Detect" aria-controls="tab-det" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><path d="M12 7l1.5 4H18l-4 2.5 1.5 4.5L12 15l-3.5 3 1.5-4.5L6 11h4.5z"/></svg><span class="rail-label">Detect</span></button>
+    <button role="tab" data-tab="res" aria-label="Results" title="Results" aria-controls="tab-res" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="rail-label">Results</span></button>
+    <button role="tab" data-tab="ann" aria-label="Annotate" title="Annotate" aria-controls="tab-ann" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span class="rail-label">Annotate</span></button>
+    <button role="tab" data-tab="trn" aria-label="Train" title="Train" aria-controls="tab-trn" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><circle cx="12" cy="6" r="2"/></svg><span class="rail-label">Train</span></button>
+    <button role="tab" data-tab="exp" aria-label="Export" title="Export" aria-controls="tab-exp" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><span class="rail-label">Export</span></button>
     <div class="spacer"></div>
-    <button id="themeBtn" title="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg>Theme</button>
+    <button id="themeBtn" title="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg><span class="rail-label">Theme</span></button>
   </nav>
 
-  <aside class="panel">
-    <header>
-      <h1 id="panelTitle">Areas of interest</h1>
-      <p id="panelSub">Import airports, ports and bases, or draw them on the map.</p>
+  <aside class="panel" id="workspacePanel" aria-label="Workspace tools">
+    <header class="workspace-heading">
+      <div><span class="workspace-eyebrow">GEOMAP <span aria-hidden="true">/</span> WORKSPACE</span><h1 id="panelTitle">Areas</h1></div>
+      <button class="icon-btn panel-collapse" id="panelCollapse" type="button" title="Expand map" aria-label="Collapse workspace panel" aria-controls="workspacePanel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4H4v16h5M15 8l-4 4 4 4M11 12h9"/></svg></button>
+      <p id="panelSub" class="sr-only">Import or draw areas.</p>
     </header>
 
     <!-- AOIs -->
     <section class="tab on" id="tab-aoi" role="tabpanel">
       <div class="sec">
-        <label class="drop" id="drop" for="fileIn">Drop or choose <b>GeoJSON, KML, zipped Shapefile or CSV</b><br>
-          <span class="hint">CSV needs lat, lon and name columns; points become square AOIs.</span></label>
+        <label class="drop" id="drop" for="fileIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><b>Import areas</b><span class="hint">GeoJSON · KML · SHP · CSV</span></label>
         <input id="fileIn" type="file" multiple accept=".geojson,.json,.kml,.zip,.csv" hidden>
         <div class="row">
           <span class="label" style="flex:1">Point buffer</span>
           <input id="bufKm" type="number" value="3" min="0.2" step="0.5" style="width:80px"><span class="hint">km</span>
         </div>
         <div class="row">
-          <button class="btn" id="drawRect">Draw rectangle</button>
-          <button class="btn" id="drawPoly">Draw polygon</button>
-          <button class="btn ghost" id="loadSample">Load UAE sample</button>
+          <button class="btn" id="drawRect">Rectangle</button>
+          <button class="btn" id="drawPoly">Polygon</button>
+          <button class="btn ghost" id="loadSample">Sample</button>
         </div>
       </div>
       <div class="sec">
         <div class="row"><span class="label" style="flex:1">AOIs <span id="aoiCount" class="mono"></span></span>
           <button class="btn ghost" id="clearAoi">Clear all</button></div>
         <div class="list" id="aoiList"></div>
-        <p class="hint">Drawing, importing and selecting AOIs keep the map view. Use Zoom to navigate to an AOI.</p>
+        <details class="help-note"><summary>Import help</summary><p class="hint">CSV: lat, lon and name columns. Points use the buffer above. Use Zoom to navigate to an area.</p></details>
       </div>
     </section>
 
     <section class="tab" id="tab-files" role="tabpanel">
-      <div class="sec">
-        <div class="row"><span class="label" style="flex:1">Directory Files</span><button class="btn" id="filesRefresh">Refresh</button></div>
-        <p class="hint" id="filesStatus" role="status" aria-live="polite">Loading file directory…</p>
-        <div id="filesAccess" hidden><label class="label" for="filesAccessToken">Shared storage access token</label><div class="row"><input id="filesAccessToken" type="password" autocomplete="off" style="flex:1;min-width:0" placeholder="Access token"><button class="btn" id="filesUnlock" type="button">Unlock</button></div><p class="hint">Access is remembered for this tab. Ask your storage administrator for the token.</p></div>
+      <div class="sec files-toolbar">
+        <div class="row"><span class="storage-badge" id="filesStatus" role="status" aria-live="polite" style="flex:1">Loading…</span><button class="icon-btn" id="filesRefresh" title="Refresh files" aria-label="Refresh files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 12-2l2 6M4 12l2 6a7 7 0 0 0 12-2"/></svg></button></div>
+        <div id="filesAccess" hidden><label class="label" for="filesAccessToken">Storage access</label><div class="row"><input id="filesAccessToken" type="password" autocomplete="off" style="flex:1;min-width:0" placeholder="Access token"><button class="btn" id="filesUnlock" type="button">Unlock</button></div></div>
         <nav id="directoryPath" aria-label="File directory"></nav>
-        <div class="row"><input type="text" id="directoryName" aria-label="New directory name" placeholder="New folder name" maxlength="80" style="flex:1"><button class="btn" id="directoryNew">New folder</button></div>
-        <div id="directoryChildren" class="sec"></div>
-        <input type="search" id="directorySearch" aria-label="Search files in this directory" placeholder="Search files in this directory">
+        <div class="file-tools"><input type="search" id="directorySearch" aria-label="Search files in this directory" placeholder="Search files…"><details class="folder-create" id="directoryCreate"><summary title="New folder" aria-label="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7V5h6l2 2h10v13H3zM12 11v6m-3-3h6"/></svg></summary><div class="folder-editor"><input type="text" id="directoryName" aria-label="New directory name" placeholder="Folder name" maxlength="80"><button class="btn primary" id="directoryNew">Create</button></div></details></div>
+        <div id="directoryChildren" class="folder-grid"></div>
       </div>
-      <div class="sec">
-        <label class="label" id="uploadDirectory" for="uploadFile">Upload into /</label>
-        <input type="file" id="uploadFile">
-        <details class="hint"><summary>Supported files</summary><p id="uploadFormats">Loading supported file types…</p><a href="ingestion-notices.html" target="_blank" rel="noopener">File tools open-source notices</a></details>
-        <div class="row"><button class="btn primary" id="uploadStart" disabled>Upload and process</button><button class="btn" id="uploadPause" hidden>Pause upload</button></div>
-        <progress id="uploadProgress" max="100" value="0" style="width:100%" aria-label="File upload progress"></progress>
-        <p class="hint" id="uploadStatus" role="status" aria-live="polite">Choose a file to begin.</p>
-      </div>
-      <div class="sec">
-        <div class="row"><span class="label" style="flex:1">Globe layers · <span id="directoryLayerCount">0 visible</span></span><button class="btn" id="filesClearMap">Remove all layers</button></div>
+      <details class="sec files-upload" id="fileUploadPanel" open><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add file</summary>
+        <label class="sr-only" id="uploadDirectory" for="uploadFile">Upload into /</label>
+        <label class="file-picker" id="fileDrop" for="uploadFile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/></svg><b id="filePickerName">Add a file</b><span class="hint">Choose or drop here</span></label>
+        <input type="file" id="uploadFile" class="sr-only">
+        <div class="row"><button class="btn primary" id="uploadStart" disabled style="flex:1;justify-content:center">Upload</button><button class="btn" id="uploadPause" hidden>Stop</button></div>
+        <progress id="uploadProgress" max="100" value="0" style="width:100%" aria-label="File upload progress" hidden></progress>
+        <p class="hint upload-status" id="uploadStatus" role="status" aria-live="polite"></p>
+        <details class="help-note"><summary>Formats &amp; storage</summary><p class="hint" id="filesStorageHint">Spatial outputs can be displayed on the globe.</p><p class="hint" id="uploadFormats">Loading formats…</p><a class="hint" href="ingestion-notices.html" target="_blank" rel="noopener">Open-source notices</a></details>
+      </details>
+      <details class="sec files-layers" id="filesLayerSection" hidden>
+        <summary><span class="label" style="flex:1">Map layers <span id="directoryLayerCount">0</span></span><button class="icon-btn" id="filesClearMap" title="Remove all layers" aria-label="Remove all layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 5 14 14M19 5 5 19"/></svg></button></summary>
         <div id="directoryActive" class="sec"></div>
-      </div>
-      <div class="sec">
-        <span class="label">Files and processed layers</span>
-        <p class="hint" id="filesStorageHint">Spatial outputs can be displayed together on the globe; files without coordinates remain in the directory.</p>
+      </details>
+      <div class="sec files-catalog">
+        <div class="row"><span class="label" style="flex:1">Library</span><span class="file-count mono" id="fileCount" title="Files on this page">0</span></div>
         <div id="uploadedFiles" class="sec"></div>
-        <div class="row"><button class="btn" id="filesPrevious" disabled>Previous</button><button class="btn" id="filesNext" disabled>Next</button></div>
+        <div class="row file-pagination"><button class="icon-btn" id="filesPrevious" title="Previous files" aria-label="Previous files" disabled>←</button><button class="icon-btn" id="filesNext" title="Next files" aria-label="Next files" disabled>→</button></div>
       </div>
     </section>
 
@@ -321,7 +105,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
         <div class="row"><span class="hint" id="releaseStatus" role="status" aria-live="polite">Loading release list…</span><button class="btn ghost" id="relRefresh">Refresh dates</button></div>
         <p class="hint" id="localChangeStatus" role="status" aria-live="polite">Select an AOI, then find its historical imagery updates.</p>
         <div class="list releases" id="relList"><div class="item"><span class="s">Loading Wayback releases…</span></div></div>
-        <p class="hint">Orange labels mark historical imagery updates near the queried AOI; several dates can qualify. The active row is the map date. Checkboxes choose dates to process in <b>Selected</b> mode. Dates are publication dates, not image capture dates.</p>
+        <details class="help-note"><summary>Imagery guide</summary><p class="hint">Orange labels mark historical imagery updates near the queried AOI; several dates can qualify. The active row is the map date. Checkboxes choose dates to process in <b>Selected</b> mode. Dates are publication dates, not image capture dates.</p></details>
       </div>
     </section>
 
@@ -340,23 +124,24 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
           <input type="text" id="customNames" placeholder="aircraft, ship, helicopter">
         </div>
       </div>
+      <details class="sec class-settings" id="classSettings"><summary><span class="class-summary"><span class="label">Classes</span><span id="classSelection">Select classes</span></span></summary><div class="chips" id="classChips"></div></details>
+      <div class="bento-grid">
       <div class="sec">
-        <span class="label">Object classes</span>
-        <div class="chips" id="classChips"></div>
-      </div>
-      <div class="sec">
-        <div class="row"><span class="label" style="flex:1">Confidence threshold</span><span class="mono" id="confV">0.30</span></div>
+        <div class="row"><span class="label" style="flex:1">Confidence</span><span class="mono" id="confV">0.30</span></div>
         <input type="range" id="conf" min="0.05" max="0.9" step="0.05" value="0.3">
       </div>
       <div class="sec">
-        <span class="label">Imagery zoom</span>
+        <span class="label">Resolution</span>
         <select id="zoom">
-          <option value="16">z16 · ~2.4 m/px (large regions)</option>
-          <option value="17">z17 · ~1.2 m/px</option>
-          <option value="18" selected>z18 · ~0.6 m/px (aircraft, ships)</option>
-          <option value="19">z19 · ~0.3 m/px (small vehicles)</option>
+          <option value="16">z16 · 2.4 m/px</option>
+          <option value="17">z17 · 1.2 m/px</option>
+          <option value="18" selected>z18 · 0.6 m/px</option>
+          <option value="19">z19 · 0.3 m/px</option>
         </select>
-        <p class="hint">Resolution shown at the equator; it is finer at UAE latitudes (×0.9). The tile limit can lower the processing zoom. Browser memory limits reject oversized clips without lowering zoom further.</p>
+      </div>
+      </div>
+      <details class="sec advanced-card"><summary>Processing settings</summary>
+        <details class="help-note"><summary>Resolution guide</summary><p class="hint">Resolution shown at the equator; it is finer at UAE latitudes (×0.9). The tile limit can lower the processing zoom. Browser memory limits reject oversized clips without lowering zoom further.</p></details>
         <div class="row"><span style="flex:1">Tile limit per clip</span><input type="number" id="maxTiles" value="1200" min="50" step="100" style="width:100px"></div>
         <details style="margin-top:10px"><summary>Browser limits</summary>
           <label class="row"><span style="flex:1">Maximum working canvas megapixels</span><input type="number" id="rasterMP" value="32" min="0.1" step="1" style="width:100px"></label>
@@ -364,23 +149,24 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
           <label class="row"><span style="flex:1">Estimated working limit (MiB)</span><input type="number" id="rasterMemory" value="512" min="1" step="64" style="width:100px"></label>
           <p class="hint">Native imagery is processed in bounded blocks and saved on this device. The map uses a smaller display image; native exports keep full resolution. Limits cover working canvases and estimated buffers. Model/runtime caches use additional memory; device limits vary.</p>
         </details>
+        <span class="label">Outputs</span>
+        <label class="row"><input type="checkbox" id="pngOn" checked style="accent-color:var(--accent)"> PNG + world file</label>
+        <label class="row"><input type="checkbox" id="tifOn" checked style="accent-color:var(--accent)"> GeoTIFF</label>
         <div class="hint" id="allocationPreflight" role="status" aria-live="polite" style="margin-top:10px"></div>
-      </div>
+      </details>
       <div class="sec">
-        <label class="row"><input type="checkbox" id="detectOn" checked style="accent-color:var(--accent)"> Run detection (untick to only clip imagery)</label>
-        <label class="row"><input type="checkbox" id="pngOn" checked style="accent-color:var(--accent)"> Keep native PNG + world file</label>
-        <label class="row"><input type="checkbox" id="tifOn" checked style="accent-color:var(--accent)"> Write GeoTIFF for each clip</label>
+        <label class="row"><input type="checkbox" id="detectOn" checked style="accent-color:var(--accent)"> Detect objects</label>
         <div class="row">
           <button class="btn" id="runAoiBtn" aria-controls="runAoiPanel" aria-expanded="false">AOIs</button>
           <button class="btn primary" id="runBtn" style="flex:1;justify-content:center;padding:10px"><span id="runVerb">Run</span> on <span id="runN">0</span> AOIs</button>
           <button class="btn" id="cancelBtn" hidden>Cancel</button>
         </div>
         <div class="bar"><i id="prog"></i></div>
-        <div class="log mono" id="jobLog">No job running.</div>
+        <details class="job-console"><summary>Activity</summary><div class="log mono" id="jobLog">No job running.</div></details>
       </div>
       <div class="sec queue-section">
         <div class="row"><span class="label" style="flex:1">Browser job queue</span><span class="hint" id="queueStatus" role="status" aria-live="polite">Idle</span></div>
-        <p class="hint" id="queueHint">One job runs at a time. Queue up to 10 more with different models or settings. Saved work waits for Resume after reopening.</p>
+        <details class="help-note"><summary>Queue details</summary><p class="hint" id="queueHint">One job runs at a time. Queue up to 10 more with different models or settings. Saved work waits for Resume after reopening.</p></details>
         <p class="hint" id="storageStatus" role="status" aria-live="polite">Opening device storage…</p>
         <div class="row"><button class="btn" id="resumeQueue" hidden>Resume queue</button><button class="btn" id="storageRetry" hidden>Retry saving</button></div>
         <div id="jobQueue" class="job-queue"><p class="hint">No browser jobs yet.</p></div>
@@ -408,11 +194,11 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
         <span class="label">Job</span>
         <div class="row"><select id="jobSel" style="flex:1"></select><button class="btn" id="jobRefresh">Refresh</button><button class="btn ghost danger" id="deleteJob">Delete job</button></div>
       </div>
-      <details class="sec"><summary>Result memory and display</summary>
+      <details class="sec"><summary>Display settings</summary>
         <label class="row"><span style="flex:1">Result memory (MiB)</span><input id="resultMemoryLimit" type="number" min="1" max="2048" step="16" value="128" style="width:100px"></label>
         <label class="row"><span style="flex:1">Display image longest side</span><select id="resultDisplaySide" style="width:120px"><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048" selected>2048 px</option></select></label>
         <p class="hint" id="resultMemoryStatus" role="status" aria-live="polite"></p>
-        <button class="btn ghost" id="clearResultCache">Release unused cached results</button>
+        <button class="btn ghost" id="clearResultCache">Clear cache</button>
         <p class="hint">Cache and protected results use this budget; processing buffers, model sessions and browser rendering use additional memory. Active views, unsaved clips and edits are kept. Display size applies to newly opened views; native exports keep their original pixels.</p>
       </details>
       <details class="sec" id="diagnosticsPanel"><summary>Diagnostics</summary>
@@ -426,13 +212,13 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
         <div class="row"><button class="btn" id="compareRefresh">Refresh runs</button><button class="btn ghost" id="compareClear">Clear pair</button><button class="btn ghost" id="compareExit">Back to review</button></div>
         <p class="hint" id="compareHint" role="status" aria-live="polite">Select two clips in the table.</p>
         <p class="hint" id="compareSettings"></p>
-        <p class="hint">Newest created first. Date is the imagery date; Created is the detection/run time. Older clips use their run's creation time, or Unknown when no timestamp was saved.</p>
+        <details class="help-note"><summary>Date guide</summary><p class="hint">Newest created first. Date is the imagery date; Created is the detection/run time. Older clips use their run's creation time, or Unknown when no timestamp was saved.</p></details>
       </div>
       <div class="sec" id="timelineControls" hidden>
         <span class="label">AOI history</span>
         <div class="row"><button class="btn" id="timelineSelectAOI" disabled>Select this AOI's history</button><button class="btn primary" id="timelineOpen" disabled>Open timeline</button></div>
         <p class="hint" id="timelineSelection">Select two or more clips of one AOI, then open the timeline.</p>
-        <p class="hint">Use the player at the bottom of the map to explore the selected history.</p>
+        <details class="help-note"><summary>Timeline guide</summary><p class="hint">Use the player at the bottom of the map to explore the selected history.</p></details>
       </div>
       <div class="sec" id="trendSec" hidden>
         <span class="label">Objects per imagery date</span>
@@ -497,9 +283,9 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
         <button class="btn" id="annReload">Reload</button>
       </div>
       <div class="sec">
-        <span class="label">Train anywhere (no server)</span>
-        <p class="hint">Builds a YOLO-OBB dataset in your browser: 1024 px chips from the same Wayback release as each annotation, oriented-box labels, <span class="mono">data.yaml</span> and the commands to train on your PC, Colab or Kaggle. Load the exported <span class="mono">best.onnx</span> back in Detect.</p>
-        <button class="btn primary wide" id="dsBtn">Download training dataset</button>
+        <span class="label">Training dataset</span>
+        <details class="help-note"><summary>Dataset contents</summary><p class="hint">Builds a YOLO-OBB dataset in your browser: 1024 px chips from the same Wayback release as each annotation, oriented-box labels, <span class="mono">data.yaml</span> and the commands to train on your PC, Colab or Kaggle. Load the exported <span class="mono">best.onnx</span> back in Detect.</p></details>
+        <button class="btn primary wide" id="dsBtn">Export dataset</button>
         <div class="row"><button class="btn" id="dsSave" hidden>Save dataset to file</button><button class="btn danger" id="cancelDataset" hidden>Cancel dataset</button></div>
         <div class="bar"><i id="dsProg"></i></div>
       </div>
@@ -510,7 +296,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
         <div class="row"><span style="flex:1">Batch</span><input type="number" id="batch" value="4" min="1" style="width:90px"></div>
         <div class="row"><span style="flex:1">Model name</span><input type="text" id="mName" value="uae_aircraft_ships" style="width:170px"></div>
         <button class="btn primary wide" id="trainBtn">Start training</button>
-        <div class="log mono" id="trainLog">Imagery for each annotated area is fetched from the same Wayback release, cut into 1024 px chips and labelled as oriented boxes.</div>
+        <details class="job-console"><summary>Training activity</summary><div class="log mono" id="trainLog">Ready.</div></details>
       </div>
     </section>
 
@@ -518,10 +304,10 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
     <section class="tab" id="tab-exp" role="tabpanel">
       <div class="sec">
         <span class="label">Full job package</span>
-        <p class="hint">One folder per AOI and date: <span class="mono">image.tif</span> (GeoTIFF, EPSG:3857, clipped to AOI with alpha), <span class="mono">image.png + .pgw + .prj</span>, <span class="mono">detections.geojson</span>, <span class="mono">preview_detections.jpg</span>, plus <span class="mono">all_detections.geojson</span> and <span class="mono">summary.json</span>.</p>
-        <button class="btn primary wide" id="expZip">Download job zip</button>
+        <details class="help-note"><summary>Package contents</summary><p class="hint">One folder per AOI and date: <span class="mono">image.tif</span> (GeoTIFF, EPSG:3857, clipped to AOI with alpha), <span class="mono">image.png + .pgw + .prj</span>, <span class="mono">detections.geojson</span>, <span class="mono">preview_detections.jpg</span>, plus <span class="mono">all_detections.geojson</span> and <span class="mono">summary.json</span>.</p></details>
+        <button class="btn primary wide" id="expZip">Download package</button>
         <div class="row"><button class="btn" id="expSave" hidden>Save ZIP to file</button><button class="btn" id="expClip">Selected clip ZIP</button><button class="btn danger" id="cancelExport" hidden>Cancel export</button></div>
-        <p class="hint">Large downloads use numbered parts of at most 16 MiB. Save ZIP to file streams one archive where supported. Unselected native image formats require a rerun to create later.</p>
+        <details class="help-note"><summary>Large downloads</summary><p class="hint">Large downloads use numbered parts of at most 16 MiB. Save ZIP to file streams one archive where supported. Unselected native image formats require a rerun to create later.</p></details>
       </div>
       <div class="sec" id="exportParts" hidden>
         <span class="label">Download parts</span><p class="hint" id="exportPartsHint"></p>
@@ -530,20 +316,19 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
       </div>
       <div class="sec">
         <span class="label">From this browser</span>
-        <button class="btn" id="expDet">Reviewed detections (GeoJSON)</button>
+        <button class="btn" id="expDet">Detections · GeoJSON</button>
         <button class="btn" id="expAoi">AOIs (GeoJSON)</button>
-        <button class="btn" id="expCsv">Detections table (CSV)</button>
+        <button class="btn" id="expCsv">Table · CSV</button>
       </div>
-      <div class="sec">
-        <span class="label">Processing</span>
+      <details class="sec advanced-card"><summary>Processing options</summary>
         <div class="seg" role="radiogroup" style="grid-template-columns:1fr 1fr">
           <label><input type="radio" name="engine" value="browser" checked><span>In this browser</span></label>
           <label><input type="radio" name="engine" value="server"><span>Python server</span></label>
         </div>
-        <p class="hint">In this browser: imagery, detection (WebGPU or WebAssembly) and exports all run on your computer, nothing to install. Python server: for very large jobs and training on a GPU.</p>
+        <details class="help-note"><summary>Processing guide</summary><p class="hint">In this browser: imagery, detection (WebGPU or WebAssembly) and exports all run on your computer, nothing to install. Python server: for very large jobs and training on a GPU.</p></details>
         <div class="row"><input type="text" id="apiUrl" placeholder="Server URL, e.g. http://localhost:8000" style="flex:1"><button class="btn" id="apiSave">Connect</button></div>
         <div class="status"><span class="dot" id="apiDot"></span><span id="apiTxt">Checking…</span></div>
-      </div>
+      </details>
     </section>
   </aside>
 
@@ -553,14 +338,14 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
     <div class="map-options" id="mapOptions" role="group" aria-label="Map display settings">
       <button type="button" class="btn" id="map2d" aria-pressed="true">2D</button>
       <button type="button" class="btn" id="map3dToggle" aria-pressed="false">3D</button>
-      <button type="button" class="btn" id="mapOptionsToggle" aria-controls="mapOptionsPanel" aria-expanded="false">Map settings</button>
+      <button type="button" class="btn" id="mapOptionsToggle" aria-controls="mapOptionsPanel" aria-expanded="false" aria-label="Map settings" title="Map settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--panel)"/><circle cx="15" cy="17" r="3" fill="var(--panel)"/></svg></button>
       <section class="map-options-panel" id="mapOptionsPanel" aria-label="Basemap and coordinate settings" hidden>
         <label>Esri basemap<select id="mapBasemap"></select></label>
         <p class="hint" id="mapBasemapHint">Wayback uses the imagery date selected in the Imagery panel. Detection jobs keep their captured Wayback dates.</p>
         <label>Coordinate CRS<select id="mapCoordinateCRS"></select></label>
-        <p class="hint">Formats pointer coordinates. The 2D map projection remains Web Mercator (EPSG:3857).</p>
+        <details class="help-note"><summary>Coordinate guide</summary><p class="hint">Formats pointer coordinates. The 2D map projection remains Web Mercator (EPSG:3857).</p></details>
         <label>3D surface<select id="mapTerrain"><option value="ellipsoid">Globe · WGS 84 ellipsoid</option><option value="esri">Esri World Elevation 3D</option></select></label>
-        <p class="hint">Explore AOIs and results in 3D. Drawing, vertex editing and comparison open in 2D.</p>
+        <details class="help-note"><summary>Globe controls</summary><p class="hint">Explore AOIs and results in 3D. Drawing, vertex editing and comparison open in 2D.</p></details>
       </section>
     </div>
     <div id="mapModeStatus" class="map-mode-status" role="status" aria-live="polite"></div>

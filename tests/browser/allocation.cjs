@@ -11,7 +11,7 @@ const { withChrome } = require('./chrome.cjs');
 const { stampEngine } = require('../../scripts/write_build_info.cjs');
 const diagnosticMode = process.argv.includes('--diagnostics'), diagnosticRevision = 'a'.repeat(40);
 let diagnosticEngineHash = null;
-const root = path.resolve(__dirname, '../..'), names = ['index.html', 'engine.js', 'map-view.js', 'comparison.js', 'storage.js', 'streaming.js', 'processing.js', 'processing-worker.js', 'app.js'];
+const root = path.resolve(__dirname, '../..'), names = ['workspace.css', 'index.html', 'engine.js', 'map-view.js', 'comparison.js', 'storage.js', 'streaming.js', 'processing.js', 'processing-worker.js', 'app.js', 'uploads.js', 'browser-files.js', 'file-formats.json'];
 const sources = Object.fromEntries(names.map(name => [name, fs.readFileSync(path.join(root, 'frontend', name), 'utf8')]));
 const samples = JSON.parse(fs.readFileSync(path.join(root, 'frontend/sample_aois/uae_airports_ports.geojson'), 'utf8')).features;
 const result = { checkedAt: new Date().toISOString(), mode: 'Local source, native Chromium; deterministic tiles and fixed inference outputs',
@@ -44,7 +44,7 @@ window.__model={imgsz:1024,names:['plane'],session:{inputNames:['images'],output
 localStorage.setItem('gv_aois',JSON.stringify([__feature(__shape())]));
 `;
 const server = http.createServer((request, response) => {
-  const file = request.url.split('?')[0].slice(1) || 'index.html'; let body, type = 'application/javascript';
+  const file = request.url.split('?')[0].slice(1) || 'index.html'; let body, type = file.endsWith('.css') ? 'text/css' : file.endsWith('.json') ? 'application/json' : 'application/javascript';
   if (file === 'index.html') {
     type = 'text/html'; body = sources[file].replace(/<link[^>]+href="https:[^"]*"[^>]*>/g, '')
       .replace('<title>', '<link rel="stylesheet" href="leaflet.css"><title>')
@@ -78,6 +78,7 @@ const server = http.createServer((request, response) => {
   else if (file === 'storage.js') body = sources[file] + '\nconst createRepo=GVStorage.create;GVStorage.create=options=>{const repo=createRepo(options);window.__repo=repo;return repo};';
   else if (file === 'map-view.js' && process.argv.includes('--scene')) body = sources[file].replace('"https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/"', 'location.origin+"/vendor/Cesium/"');
   else if (file === 'app.js' && process.argv.includes('--scene')) body = 'const makeSceneMap=L.map;L.map=(...args)=>(window.__sceneMap=makeSceneMap(...args));\n' + sources[file];
+  else if (file === 'ingestion-config.json') { type = 'application/json'; body = JSON.stringify({mode:'browser',api_url:''}); }
   else if (sources[file]) body = sources[file] + (file === 'processing-worker.js' && request.url.includes('crash=1')
     ? "\naddEventListener('message',event=>{if(event.data.type==='clip')setTimeout(()=>{throw Error('Injected worker crash')},20)});" : '');
   else if (file === 'models/models.json') { type = 'application/json'; body = JSON.stringify([{ file: 'nano.onnx', label: 'Fixture', names: ['plane'], imgsz: 1024 }]); }
@@ -95,6 +96,9 @@ const server = http.createServer((request, response) => {
       await page('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/' });
       await until("window.GVApp&&document.querySelector('#storageStatus').textContent.startsWith('Saved')&&document.querySelector('#model').options.length===1");
       result.browser = await evaluate('navigator.userAgent');
+      if(process.argv.includes('--workspace')){
+        await require('./workspace-cases.cjs')({page,evaluate,until,errors,result});return;
+      }
       if (diagnosticMode) {
         await require('./diagnostics-cases.cjs')({ evaluate, page, until, errors, result, benchmark: process.argv.includes('--benchmark') }); return;
       }

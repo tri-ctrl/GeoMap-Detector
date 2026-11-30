@@ -106,7 +106,7 @@ let chrome, socket, watchdog;
       const content = file === "app.js" ? instrumentation + appSource : file === "engine.js" ? engineSource : file === "processing.js" ? processingSource : file === "map-view.js" ? mapViewSource : file === "comparison.js" ? comparisonSource : file === "storage.js" ? storageSource : file === "streaming.js" ? streamingSource : htmlSource;
       overrides.add(file);
       page("Fetch.fulfillRequest", { requestId, responseCode: 200,
-        responseHeaders: [{ name: "Content-Type", value: file === "index.html" ? "text/html" : "application/javascript" }, { name: "Cache-Control", value: "no-store" }],
+        responseHeaders: [{ name: "Content-Type", value: file === "index.html" ? "text/html" : file.endsWith(".css") ? "text/css" : "application/javascript" }, { name: "Cache-Control", value: "no-store" }],
         body: Buffer.from(content).toString("base64") }).catch(error => errors.push(error.message));
     }
   };

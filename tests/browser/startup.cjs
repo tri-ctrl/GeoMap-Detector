@@ -12,7 +12,7 @@ const { createHash } = require("node:crypto");
 const { withChrome } = require("./chrome.cjs");
 const root = path.resolve(__dirname, "../.."), site = "https://tri-ctrl.github.io/GeoMap-Detector/";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
-const files = ["index.html", "app.js", "engine.js"];
+const files = ["workspace.css", "index.html", "app.js", "engine.js"];
 const baseline = Object.fromEntries(files.map(file => [file, execFileSync("git", ["show", "HEAD:frontend/" + file], { cwd: root })]));
 const candidate = Object.fromEntries(files.map(file => [file, fs.readFileSync(path.join(root, "frontend", file))]));
 const cacheKey = "gv_wayback_releases_v1";
@@ -35,7 +35,7 @@ const results = { mode: "Local static project paths; not deployed verification",
       const parts = new URL(req.url, "http://localhost").pathname.split("/").filter(Boolean), mode = parts.shift();
       if (!["baseline", "candidate"].includes(mode)) { res.writeHead(404).end(); return; }
       const file = parts.join("/") || "index.html";
-      let body, type = file.endsWith(".html") ? "text/html" : file.endsWith(".js") ? "application/javascript" : "application/json";
+      let body, type = file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "application/javascript" : "application/json";
       if (files.includes(file)) body = (mode === "baseline" ? baseline : candidate)[file];
       else if (["map-view.js", "comparison.js", "storage.js", "streaming.js", "processing.js", "processing-worker.js"].includes(file)) body = fs.readFileSync(path.join(root, "frontend", file));
       else if (file === "models/models.json") body = JSON.stringify(manifest);

@@ -10,7 +10,7 @@ const { createHash } = require('node:crypto');
 const { withChrome } = require('./chrome.cjs');
 const root = path.resolve(__dirname, '../..');
 const lifecycle = process.argv.includes('--lifecycle');
-const files = ['index.html', 'engine.js', 'map-view.js', 'comparison.js', 'storage.js', 'streaming.js', 'processing.js', 'processing-worker.js', 'app.js'];
+const files = ['workspace.css', 'index.html', 'engine.js', 'map-view.js', 'comparison.js', 'storage.js', 'streaming.js', 'processing.js', 'processing-worker.js', 'app.js'];
 const sources = Object.fromEntries(files.map(file => [file, fs.readFileSync(path.join(root, 'frontend', file), 'utf8')]));
 const results = { checkedAt: new Date().toISOString(), mode: 'Local source, native Chromium IndexedDB; deterministic raster/model fixtures; no publication or inference claim',
   sources: Object.fromEntries(files.map(file => [file, createHash('sha256').update(sources[file]).digest('hex')])) };
@@ -36,7 +36,7 @@ Object.assign(GVEngine,{
 `;
 const server = http.createServer((request, response) => {
   const file = new URL(request.url, 'http://local').pathname.slice(1) || 'index.html';
-  let body, type = 'application/javascript';
+  let body, type = file.endsWith('.css') ? 'text/css' : 'application/javascript';
   if (file === 'index.html') {
     type = 'text/html'; body = sources[file].replace('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', '/leaflet.js')
       .replace('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', '/leaflet.css').replace(/<link\b[^>]*href="https:\/\/[^\"]*"[^>]*>/g, '')

@@ -9,7 +9,7 @@ const http = require('node:http');
 const { createHash } = require('node:crypto');
 const { withChrome } = require('./chrome.cjs');
 const root = path.resolve(__dirname, '../..'), prefix = '/GeoMap-Detector/';
-const files = ['index.html', 'engine.js', 'map-view.js', 'processing.js', 'comparison.js', 'storage.js', 'app.js', 'streaming.js', 'processing-worker.js'];
+const files = ['workspace.css', 'index.html', 'engine.js', 'map-view.js', 'processing.js', 'comparison.js', 'storage.js', 'app.js', 'streaming.js', 'processing-worker.js'];
 const sources = Object.fromEntries(files.map(file => [file, fs.readFileSync(path.join(root, 'frontend', file))]));
 const config = { 101: { itemTitle: 'World Imagery (Wayback 2026-10-29)' }, 100: { itemTitle: 'World Imagery (Wayback 2026-10-22)' } };
 const tile = Buffer.from('R0lGODlhAQABAIABAP///wAAACwAAAAAAQABAAACAkQBADs=', 'base64');
@@ -22,7 +22,7 @@ const result = { checkedAt: new Date().toISOString(), mode: 'Local unmodified so
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   const file = pathname.startsWith(prefix) ? pathname.slice(prefix.length) || 'index.html' : '';
-  let body = sources[file], type = file.endsWith('.html') ? 'text/html' : 'application/javascript';
+  let body = sources[file], type = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'application/javascript';
   if (file === 'models/models.json') { body = '[]'; type = 'application/json'; }
   if (!body) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }); response.end(body);

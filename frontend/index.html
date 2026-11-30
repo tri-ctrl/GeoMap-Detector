@@ -276,6 +276,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--panel-2)} tr.sel td{
       <div class="sec">
         <div class="row"><span class="label" style="flex:1">Directory Files</span><button class="btn" id="filesRefresh">Refresh</button></div>
         <p class="hint" id="filesStatus" role="status" aria-live="polite">Loading file directory…</p>
+        <div id="filesAccess" hidden><label class="label" for="filesAccessToken">Shared storage access token</label><div class="row"><input id="filesAccessToken" type="password" autocomplete="off" style="flex:1;min-width:0" placeholder="Access token"><button class="btn" id="filesUnlock" type="button">Unlock</button></div><p class="hint">Access is remembered for this tab. Ask your storage administrator for the token.</p></div>
         <nav id="directoryPath" aria-label="File directory"></nav>
         <div class="row"><input type="text" id="directoryName" aria-label="New directory name" placeholder="New folder name" maxlength="80" style="flex:1"><button class="btn" id="directoryNew">New folder</button></div>
         <div id="directoryChildren" class="sec"></div>

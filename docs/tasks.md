@@ -1,5 +1,15 @@
 GeoMap-Detector issue tracker and implementation plan
 
+**GMD-041 — SeaweedFS shared storage implemented and locally verified:** signed
+direct uploads store originals and processed artifacts in real SeaweedFS, with
+a durable authenticated SQLite catalog and the existing browser GIS worker.
+Native setup, Linux systemd/Caddy examples, Pages mode configuration and a real
+SeaweedFS CI workflow are provided. **377 JavaScript / 33 Python checks pass**,
+alongside native shared-storage and browser-only GIS regressions, fresh-profile
+reads, full daemon restart persistence and owned-process shutdown. Public host,
+DNS/TLS deployment and Pages publication remain pending.
+[Plan/evidence](seaweedfs-tasks.md) · [Setup/deployment](seaweedfs-storage.md).
+
 **GMD-040 — JPEG TIFF fix implemented and locally verified:** browser ingestion
 decodes JPEG TIFF tiles and georeferences GCP-only rasters before creating map
 previews and COG output. The reported ICEYE file processes and renders on the

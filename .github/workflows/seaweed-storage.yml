@@ -1,0 +1,56 @@
+name: Test shared SeaweedFS storage without Docker
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['services/file-storage/**', 'services/seaweedfs/**', 'scripts/*seaweed*', 'tests/file_storage/**', 'frontend/seaweed-files.js', 'frontend/uploads.js', 'tests/browser/*files*', 'tests/browser/seaweed*', '.github/workflows/seaweed-storage.yml']
+  pull_request:
+    paths: ['services/file-storage/**', 'services/seaweedfs/**', 'scripts/*seaweed*', 'tests/file_storage/**', 'frontend/seaweed-files.js', 'frontend/uploads.js', 'tests/browser/*files*', 'tests/browser/seaweed*', '.github/workflows/seaweed-storage.yml']
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Install native API and browser dependencies
+        run: |
+          pip install -r services/file-storage/requirements.txt httpx==0.28.1
+          npm ci --ignore-scripts
+          node scripts/prepare_browser_ingestion.cjs
+      - name: Install verified SeaweedFS and create isolated credentials
+        run: |
+          python scripts/seaweed_storage.py install
+          python scripts/seaweed_storage.py init
+      - name: Start native storage services
+        run: |
+          python scripts/seaweed_storage.py start > "$RUNNER_TEMP/geomap-storage.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/geomap-storage.pid"
+          python - <<'PY'
+          import time, urllib.request
+          for attempt in range(90):
+              try:
+                  urllib.request.urlopen('http://127.0.0.1:8128/api/ingestion/health', timeout=2)
+                  break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit('Native storage API did not become ready')
+          PY
+      - name: Test real S3 objects, sealed publication, access control and catalog recovery
+        env:
+          FILES_TEST_ENV: .env.seaweedfs
+        run: python -m unittest discover -s tests/file_storage -v
+      - name: Test browser uploads, GIS processing, globe display and a fresh browser profile
+        run: python scripts/test_seaweed_browser.py
+      - name: Stop owned services
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/geomap-storage.pid"; then
+            kill "$(cat "$RUNNER_TEMP/geomap-storage.pid")" || true
+          fi

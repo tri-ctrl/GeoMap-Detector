@@ -11,6 +11,8 @@ Ingestion can run as native Python without Docker: [standalone file conversion
 and native Airflow services](docs/native-ingestion.md).
 The public Pages app also supports [browser-local Directory Files ingestion](docs/browser-ingestion.md)
 when no remote API is configured.
+For shared original/processed files with browser processing, use the
+[SeaweedFS storage setup and Linux deployment guide](docs/seaweedfs-storage.md).
 
 ```
 AOIs (GeoJSON/KML/SHP/CSV)  ─┐

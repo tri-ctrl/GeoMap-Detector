@@ -10,5 +10,6 @@ frontend/build-info.json
 node_modules/
 .env
 .env.native
+.env.seaweedfs
 .runtime/
 frontend/vendor/ingestion/

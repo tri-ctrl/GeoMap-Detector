@@ -1,5 +1,9 @@
 # Remote services for the GitHub Pages portal
 
+For shared object storage while keeping the current browser GIS processing, use
+[SeaweedFS storage mode](seaweedfs-storage.md). It only needs SeaweedFS and a small
+catalog API. The full Airflow/Kafka server-ingestion option is documented below.
+
 The public frontend remains at https://tri-ctrl.github.io/GeoMap-Detector/.
 Directory Files discovers its backend from `ingestion-config.json`; users never
 enter a processing server or press Connect. No localhost address is embedded in

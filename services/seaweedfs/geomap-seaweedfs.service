@@ -1,0 +1,24 @@
+[Unit]
+Description=GeoMap SeaweedFS object storage
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=geomap
+Group=geomap
+WorkingDirectory=/srv/geomap/app
+ExecStart=/srv/geomap/venv/bin/python /srv/geomap/app/scripts/seaweed_storage.py --env-file /etc/geomap/files.env weed
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/geomap/storage
+
+[Install]
+WantedBy=multi-user.target

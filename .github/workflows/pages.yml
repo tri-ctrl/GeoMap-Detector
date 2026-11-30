@@ -74,6 +74,7 @@ jobs:
       - name: Configure remote ingestion services for the public portal
         env:
           INGESTION_API_URL: ${{ vars.INGESTION_API_URL }}
+          FILES_STORAGE_MODE: ${{ vars.FILES_STORAGE_MODE }}
         run: node scripts/write_ingestion_config.cjs
       - name: Upload models for local use
         uses: actions/upload-artifact@v4
@@ -100,4 +101,5 @@ jobs:
           GMD_DEPLOYMENT_URL: ${{ steps.deploy.outputs.page_url }}
           GMD_DEPLOYMENT_REVISION: ${{ github.sha }}
           INGESTION_API_URL: ${{ vars.INGESTION_API_URL }}
+          FILES_STORAGE_MODE: ${{ vars.FILES_STORAGE_MODE }}
         run: node scripts/check_deployment.cjs --url "$GMD_DEPLOYMENT_URL" --revision "$GMD_DEPLOYMENT_REVISION"

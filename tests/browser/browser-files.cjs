@@ -2,12 +2,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 if(!process.argv.includes('--scene'))process.argv.push('--scene');
 const {withChrome}=require('./chrome.cjs');
+const sharedAPI=process.env.GMD_FILES_STORAGE_API||'',storageOrigin=process.env.GMD_FILES_S3_ORIGIN||'';
+const testFolder=process.env.GMD_FILES_TEST_FOLDER||'Browser GIS';
 const root=path.resolve(__dirname,'../..'),prefix='/GeoMap-Detector/',apiRequests=[],held=[],codecRequests=[];let holdRuntime=false,blockCodec=false;
 const mime=file=>file.endsWith('.js')?'application/javascript':file.endsWith('.wasm')?'application/wasm':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json':file.endsWith('.html')?'text/html':'application/octet-stream';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://local');if(url.pathname.startsWith('/api/'))apiRequests.push(url.pathname);
  if(!url.pathname.startsWith(prefix)){res.writeHead(404);return res.end();}
- const name=decodeURIComponent(url.pathname.slice(prefix.length))||'index.html';if(name==='ingestion-config.json'){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({mode:'browser',api_url:''}));}
+ const name=decodeURIComponent(url.pathname.slice(prefix.length))||'index.html';if(name==='ingestion-config.json'){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(sharedAPI?{mode:'seaweedfs',api_url:sharedAPI}:{mode:'browser',api_url:''}));}
  if(name==='vendor/ingestion/geotiff.js'){codecRequests.push(name);if(blockCodec){res.writeHead(404);return res.end('test decoder unavailable');}}
  if(holdRuntime&&name.includes('gdal3WebAssembly.')){held.push(res);return;}
  const file=name.startsWith('vendor/Cesium/')?path.resolve(root,'node_modules/cesium/Build/Cesium',name.slice('vendor/Cesium/'.length)):path.resolve(root,'frontend',name);
@@ -28,12 +30,13 @@ function shapeZip(){
  return require('fflate').zipSync({'folder/points.shp':shape,'folder/points.shx':index,'folder/points.dbf':dbf,'folder/points.prj':Buffer.from(wkt)});
 }
 (async()=>{
- await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ await new Promise(resolve=>server.listen(sharedAPI?8127:0,'127.0.0.1',resolve));
  try{await withChrome(async({page,evaluate,until,on,errors})=>{
-  const origin='http://127.0.0.1:'+server.address().port,url=origin+prefix,requests=[],fixtures=[];
+  const origin='http://127.0.0.1:'+server.address().port,url=origin+prefix,requests=[],fixtures=[];let failArtifactPuts=false;
   const fulfill=(id,body,type)=>page('Fetch.fulfillRequest',{requestId:id,responseCode:200,responseHeaders:[{name:'Content-Type',value:type},{name:'Access-Control-Allow-Origin',value:'*'}],body:Buffer.from(body).toString('base64')});
   on('Fetch.requestPaused',event=>{(async()=>{const address=event.request.url;
-   if(address.startsWith(origin)||address.startsWith('blob:'+origin))return page('Fetch.continueRequest',{requestId:event.requestId});
+   if(failArtifactPuts&&event.request.method==='PUT'&&address.startsWith(storageOrigin+'/')&&/\/staging\/[^/]+\/\d+\//.test(address))return page('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:403,responseHeaders:[{name:'Access-Control-Allow-Origin',value:origin}],body:''});
+   if(address.startsWith(origin)||address.startsWith('blob:'+origin)||(sharedAPI&&address.startsWith(sharedAPI+'/'))||(storageOrigin&&address.startsWith(storageOrigin+'/')))return page('Fetch.continueRequest',{requestId:event.requestId});
    if(address.includes('waybackconfig.json'))return fulfill(event.requestId,JSON.stringify({101:{itemTitle:'World Imagery (Wayback 2026-10-29)'}}),'application/json');
    const match=address.match(/leaflet@1\.9\.4\/dist\/(leaflet\.(?:js|css))$/);if(match)return fulfill(event.requestId,fs.readFileSync(require.resolve('leaflet/dist/'+match[1])),mime(match[1]));
    if(address.includes('/cesium@1.147.0/Build/Cesium/')){const name=address.split('/Build/Cesium/')[1];return fulfill(event.requestId,fs.readFileSync(path.join(root,'node_modules/cesium/Build/Cesium',name)),mime(name));}
@@ -53,11 +56,14 @@ function shapeZip(){
    await ensure(name,...args);if(name==='cesium'&&!window.__fileViewerWrapped){window.__fileViewerWrapped=true;const Native=Cesium,Viewer=new Proxy(Native.Viewer,{construct(Target,args){return window.__fileViewer=new Target(...args);}});window.Cesium=new Proxy(Native,{get:(target,key)=>key==='Viewer'?Viewer:Reflect.get(target,key)});}
   };})()`);
   const initialRequests=requests.length;assert.equal(requests.some(v=>v.includes('gdal3')),false);
-  await evaluate("document.querySelector('[data-tab=files]').click()");await until("document.querySelector('#filesStatus').textContent.startsWith('Saved in this browser')");
-  assert.equal(await evaluate('document.querySelector("#uploadStart").textContent'),'Add and process');
+  await evaluate("document.querySelector('[data-tab=files]').click()");
+  if(sharedAPI){await until("!document.querySelector('#filesAccess').hidden");await evaluate(`document.querySelector('#filesAccessToken').value=${JSON.stringify(process.env.GMD_FILES_ACCESS_TOKEN)};document.querySelector('#filesUnlock').click()`);}
+  const storageStatus=sharedAPI?'Shared storage':'Saved in this browser';
+  await until(`document.querySelector('#filesStatus').textContent.startsWith(${JSON.stringify(storageStatus)})`);
+  assert.equal(await evaluate('document.querySelector("#uploadStart").textContent'),sharedAPI?'Upload and process':'Add and process');
   const aoiCount=await evaluate('document.querySelector("#aoiList").children.length');
-  await evaluate("document.querySelector('#directoryName').value='Browser GIS';document.querySelector('#directoryNew').click()");await until("Array.from(document.querySelectorAll('#directoryChildren button')).some(b=>b.textContent.includes('Browser GIS'))");
-  await evaluate("Array.from(document.querySelectorAll('#directoryChildren button')).find(b=>b.textContent.includes('Browser GIS')).click()");
+  await evaluate(`document.querySelector('#directoryName').value=${JSON.stringify(testFolder)};document.querySelector('#directoryNew').click()`);await until(`Array.from(document.querySelectorAll('#directoryChildren button')).some(b=>b.textContent.includes(${JSON.stringify(testFolder)}))`);
+  await evaluate(`Array.from(document.querySelectorAll('#directoryChildren button')).find(b=>b.textContent.includes(${JSON.stringify(testFolder)})).click()`);
   const row=name=>`Array.from(document.querySelectorAll('[data-upload]')).find(r=>r.querySelector('strong')?.textContent===${JSON.stringify(name)})`;
   async function select(name,bytes,type='application/octet-stream'){
    await evaluate(`(()=>{const data=new DataTransfer(),input=document.querySelector('#uploadFile');data.items.add(new File([Uint8Array.from(atob(${JSON.stringify(Buffer.from(bytes).toString('base64'))}),c=>c.charCodeAt(0))],${JSON.stringify(name)},{type:${JSON.stringify(type)}}));input.files=data.files;input.dispatchEvent(new Event('change'));document.querySelector('#uploadStart').click()})()`);
@@ -78,6 +84,12 @@ function shapeZip(){
   const record=await evaluate("GVApp.diagnostics().mapDisplay.scene");assert.equal(record.urlsCreated,record.urlsRevoked);
   await add('requires-native.ecw','original ECW bytes');assert.equal(await evaluate(`Boolean((${row('requires-native.ecw')}).querySelector('[data-toggle]'))`),false);assert.match(await evaluate(`(${row('requires-native.ecw')}).textContent`),/native decoder/);
   await select('invalid.csv','lat,lon\n999,55\n','text/csv');await until(`Boolean((${row('invalid.csv')})?.querySelector('[data-action=retry]'))`);assert.match(await evaluate(`(${row('invalid.csv')}).textContent`),/longitude/);
+  if(sharedAPI){
+   failArtifactPuts=true;await select('failed-output.geojson',JSON.stringify(fc),'application/geo+json');await until(`Boolean((${row('failed-output.geojson')})?.querySelector('[data-action=retry]'))`);
+   assert.match(await evaluate(`(${row('failed-output.geojson')}).textContent`),/403/);assert.equal(await evaluate('GVApp.diagnostics().directory.processing'),0);
+   failArtifactPuts=false;await evaluate(`(${row('failed-output.geojson')}).querySelector('[data-action=retry]').click()`);await until(`Boolean((${row('failed-output.geojson')})?.querySelector('[data-action=download]'))`,180000);
+   await evaluate(`(${row('failed-output.geojson')}).querySelector('[data-action=remove-file]').click()`);await until(`!(${row('failed-output.geojson')})`);
+  }
   assert.equal(codecRequests.length,0,'JPEG decoder must remain lazy for other formats');
   const jpegFixtures=[['gray-gcps.tif',path.join(root,'tests/fixtures/jpeg-tiff/gray-gcps.tif')],['rgb-affine.tif',path.join(root,'tests/fixtures/jpeg-tiff/rgb-affine.tif')]];
   if(process.env.GMD_BROWSER_JPEG_TIFF)jpegFixtures.push(['local-jpeg.tif',process.env.GMD_BROWSER_JPEG_TIFF]);
@@ -91,10 +103,10 @@ function shapeZip(){
     await evaluate(`(${row(name)}).querySelector('[data-action=retry]').click()`);await until(`Boolean((${row(name)})?.querySelector('[data-action=download]'))`,180000);raster=row(name);
    }else raster=await add(name,input,'image/tiff');
    const savedItem=await evaluate(`(async()=>{
-    const adapter=await GVBrowserFiles.create();
+    const adapter=${sharedAPI?`await GVSeaweedFiles.create({base:${JSON.stringify(sharedAPI)}})`:'await GVBrowserFiles.create()'};
     try{const item=await adapter.request('/api/uploads/'+(${row(name)}).dataset.upload),source=await adapter.readSource(item.id),hash=await crypto.subtle.digest('SHA-256',await source.arrayBuffer());
      return {status:item.status,attempt:item.attempt,sourceBytes:source.size,sourceHash:Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join(''),files:item.processed_files};
-    }finally{await adapter.close();}
+    }finally{await adapter.close?.();}
    })()`);
    assert.equal(savedItem.status,'completed');assert.equal(savedItem.sourceBytes,input.length);assert.equal(savedItem.sourceHash,require('node:crypto').createHash('sha256').update(input).digest('hex'));
    assert.equal(savedItem.files.length,1);assert.equal(savedItem.files[0].kind,'raster');assert.ok(savedItem.files[0].bbox.every(Number.isFinite));
@@ -111,7 +123,7 @@ function shapeZip(){
   const completedWorkers=await evaluate('GVApp.diagnostics().directory.workers');assert.equal(completedWorkers.active,0);assert.ok(completedWorkers.created>=7);assert.equal(completedWorkers.created,completedWorkers.terminated);
   await evaluate(`(${row('browser-vector.geojson')}).querySelector('[data-action=globe]').click();(${row('browser-raster.tif')}).querySelector('[data-action=globe]').click()`);await until('GVApp.diagnostics().mapDisplay.scene.fileRasters===1&&GVApp.diagnostics().mapDisplay.scene.fileVectors===1');
   if(process.env.GMD_BROWSER_FILES_DESKTOP_SCREENSHOT){const image=await page('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.env.GMD_BROWSER_FILES_DESKTOP_SCREENSHOT,Buffer.from(image.data,'base64'));}
-  await page('Page.reload',{});await until("document.querySelector('#filesStatus')?.textContent.startsWith('Saved in this browser')");await until('document.querySelectorAll("[data-upload]").length===4');
+  await page('Page.reload',{});await until(`document.querySelector('#filesStatus')?.textContent.startsWith(${JSON.stringify(storageStatus)})`);await until('document.querySelectorAll("[data-upload]").length===4');
   await until('GVApp.diagnostics().directory.loaded===2',60000);
   await evaluate("document.querySelector('#map3dToggle').click()");await until('GVApp.diagnostics().mapDisplay.scene.fileEntities===3&&GVApp.diagnostics().mapDisplay.scene.fileRasters===1',60000);
   assert.equal(await evaluate('document.querySelector("#aoiList").children.length'),aoiCount);
@@ -120,6 +132,6 @@ function shapeZip(){
   await evaluate(`(${row('requires-native.ecw')}).querySelector('[data-action=remove-file]').click()`);await until('document.querySelectorAll("[data-upload]").length===3');
   const worker=await evaluate('GVApp.diagnostics().directory.workers');assert.equal(worker.active,0);assert.equal(worker.created,worker.terminated);
   assert.equal(apiRequests.some(v=>/ingestion|uploads|directories/.test(v)),false);assert.deepEqual(errors,[]);assert.deepEqual(fixtures,[]);
-  console.log(JSON.stringify({ok:true,mode:'static browser',projectPath:prefix,filesPersisted:saved,vectorEntities:3,raster:true,jpeg:jpegResults,zippedShapefile:true,unsafeArchive:true,layers:layerCount,cancelAndRetry:true,unsupportedOriginalPreserved:true,invalidCsv:true,reload:true,restoredLayers:true,delete:true,aoiUnchanged:true,nativeIndexedDB:true,workers:completedWorkers,workersAfterReload:worker,apiRequests:apiRequests.filter(v=>/ingestion|uploads|directories/.test(v)),runtimeErrors:errors,initialRequests}));
+  console.log(JSON.stringify({ok:true,mode:sharedAPI?'seaweedfs':'static browser',projectPath:prefix,filesPersisted:saved,vectorEntities:3,raster:true,jpeg:jpegResults,zippedShapefile:true,unsafeArchive:true,layers:layerCount,cancelAndRetry:true,unsupportedOriginalPreserved:true,invalidCsv:true,reload:true,restoredLayers:true,delete:true,aoiUnchanged:true,nativeIndexedDB:!sharedAPI,workers:completedWorkers,workersAfterReload:worker,apiRequests:apiRequests.filter(v=>/ingestion|uploads|directories/.test(v)),runtimeErrors:errors,initialRequests}));
  });}finally{server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

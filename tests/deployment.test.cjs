@@ -75,6 +75,13 @@ test('wrong browser mode or truncated GIS assets cannot pass Pages verification'
  const {options,state}=await fixture(t);options.ingestionApiUrl='';state.bodies.set('ingestion-config.json',JSON.stringify({mode:'remote',api_url:''}));await assert.rejects(verifyDeployment(options),/processing mode differs/);
  state.bodies.set('ingestion-config.json',JSON.stringify({mode:'browser',api_url:''}));state.browserBytes=1;await assert.rejects(verifyDeployment(options),/wrong size/);
 });
+test('SeaweedFS publishing checks the shared API mode and its browser processing assets',async t=>{
+ const {options,state}=await fixture(t);options.ingestionApiUrl='https://files.example.test';options.ingestionMode='seaweedfs';
+ state.bodies.set('ingestion-config.json',JSON.stringify({mode:'seaweedfs',api_url:options.ingestionApiUrl}));
+ assert.equal((await verifyDeployment(options)).ingestion.mode,'seaweedfs');
+ assert.equal(state.calls.filter(c=>c.file.startsWith('vendor/ingestion/')).length,3);
+ state.browserStatus=404;await assert.rejects(verifyDeployment(options),/HTTP 404/);
+});
 test("a stale processing worker cannot pass the published source guard", async t => {
   const { options } = await fixture(t, state => state.bodies.set("processing-worker.js", "old worker"));
   await assert.rejects(verifyDeployment(options), /processing-worker\.js: deployed content differs/);

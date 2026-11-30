@@ -88,6 +88,11 @@ variable is empty. For remote ingestion, set `INGESTION_API_URL` to a real publi
 HTTPS API origin. The existing integrated app also retains legacy same-origin
 configuration when no explicit mode is supplied outside GitHub Pages.
 
+For browser GIS processing with shared original/artifact storage, set
+`FILES_STORAGE_MODE=seaweedfs` alongside that API URL. See the
+[SeaweedFS setup and deployment guide](seaweedfs-storage.md). Existing local
+IndexedDB files stay in their local catalog until re-uploaded to shared storage.
+
 Commit/push this change and run **Publish portal to GitHub Pages** to update the
 public site. Deployment verification checks source fingerprints, processing mode
 and browser runtime asset availability/sizes. A local browser check is not a

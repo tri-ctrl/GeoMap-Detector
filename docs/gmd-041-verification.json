@@ -1,0 +1,200 @@
+{
+  "task": "GMD-041",
+  "verified_at": "2026-11-29T19:23:28.558851+00:00",
+  "status": "implemented and locally verified; staged for user publication",
+  "architecture": {
+    "processing": "existing disposable browser GIS worker",
+    "objects": "SeaweedFS S3 with private canonical objects and expiring staging writes",
+    "catalog": "authenticated native FastAPI and SQLite WAL",
+    "credentials": "generated S3 credentials stay server-side; API token is entered by the user and held in tab sessionStorage",
+    "github_pages_config": {
+      "FILES_STORAGE_MODE": "seaweedfs",
+      "INGESTION_API_URL": "actual public HTTPS catalog origin required"
+    }
+  },
+  "runtime": {
+    "seaweedfs_version": "4.55",
+    "platform": "darwin arm64",
+    "archive_sha256": "f2cc8368d4dc50265390803efd70e6ba77c242962902bd81a5e9520f0d262eca",
+    "native": true,
+    "docker_used": false,
+    "services_stopped_after_verification": true
+  },
+  "tests": {
+    "javascript": 377,
+    "python_existing": 25,
+    "python_real_seaweedfs_api": 8,
+    "python_total": 33,
+    "targeted_final_checks": 41,
+    "workflow_yaml_and_shell_syntax": true,
+    "python_compile": true,
+    "systemd_file_syntax": true,
+    "port_conflict_detected_without_stopping_existing_services": true,
+    "supervisor_shutdown_releases_owned_children_and_ports": true,
+    "generated_secrets_absent_from_changed_files": true
+  },
+  "shared_browser": {
+    "ok": true,
+    "mode": "seaweedfs",
+    "projectPath": "/GeoMap-Detector/",
+    "filesPersisted": 4,
+    "vectorEntities": 3,
+    "raster": true,
+    "jpeg": [
+      {
+        "name": "gray-gcps.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": true
+      },
+      {
+        "name": "rgb-affine.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": false
+      }
+    ],
+    "zippedShapefile": true,
+    "unsafeArchive": true,
+    "layers": 2,
+    "cancelAndRetry": true,
+    "unsupportedOriginalPreserved": true,
+    "invalidCsv": true,
+    "reload": true,
+    "restoredLayers": true,
+    "delete": true,
+    "aoiUnchanged": true,
+    "nativeIndexedDB": false,
+    "workers": {
+      "created": 12,
+      "active": 0,
+      "terminated": 12
+    },
+    "workersAfterReload": {
+      "created": 0,
+      "active": 0,
+      "terminated": 0
+    },
+    "apiRequests": [],
+    "runtimeErrors": [],
+    "initialRequests": 39
+  },
+  "fresh_profile": {
+    "ok": true,
+    "freshBrowserProfile": true,
+    "files": 3,
+    "completed": 2,
+    "workers": {
+      "created": 0,
+      "active": 0,
+      "terminated": 0
+    },
+    "localCatalog": false,
+    "runtimeErrors": []
+  },
+  "browser_only_regression": {
+    "ok": true,
+    "mode": "static browser",
+    "projectPath": "/GeoMap-Detector/",
+    "filesPersisted": 4,
+    "vectorEntities": 3,
+    "raster": true,
+    "jpeg": [
+      {
+        "name": "gray-gcps.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": true
+      },
+      {
+        "name": "rgb-affine.tif",
+        "completed": true,
+        "globe": true,
+        "originalPreserved": true,
+        "retry": false
+      }
+    ],
+    "zippedShapefile": true,
+    "unsafeArchive": true,
+    "layers": 2,
+    "cancelAndRetry": true,
+    "unsupportedOriginalPreserved": true,
+    "invalidCsv": true,
+    "reload": true,
+    "restoredLayers": true,
+    "delete": true,
+    "aoiUnchanged": true,
+    "nativeIndexedDB": true,
+    "workers": {
+      "created": 10,
+      "active": 0,
+      "terminated": 10
+    },
+    "workersAfterReload": {
+      "created": 0,
+      "active": 0,
+      "terminated": 0
+    },
+    "apiRequests": [],
+    "runtimeErrors": [],
+    "initialRequests": 39
+  },
+  "restart": {
+    "full_native_daemons_restarted": true,
+    "previous_catalog_files": 3,
+    "completed_files": 2,
+    "all_originals_and_processed_artifacts_readable": true
+  },
+  "storage_api_checks": [
+    "authenticated catalog and exact origin CORS",
+    "anonymous S3 reads and writes rejected",
+    "real presigned PUT/GET against SeaweedFS",
+    "stored object size/type validated",
+    "canonical source/output protected against staging URL replay",
+    "stale attempt cannot publish over a retry",
+    "manifest and aggregate artifact limits",
+    "duplicate folder/move validation",
+    "catalog recreated from the same SQLite file",
+    "deletion preserves unrelated objects"
+  ],
+  "browser_checks": [
+    "shared access token unlock and reload",
+    "real GeoJSON, TIFF, zipped Shapefile and JPEG/GCP processing",
+    "raster globe texture ready after camera/tile loading",
+    "injected output PUT 403 retains original and retry succeeds",
+    "original-byte SHA-256 equality for synthetic JPEG fixtures",
+    "stop/retry, catalog reload, layer restoration, deletion, 390px layout",
+    "new browser profile reads originals and artifacts without local catalog or processing worker"
+  ],
+  "scope": [
+    "One shared workspace and access token; per-user identities/quotas are not implemented.",
+    "Browser processing limits remain, including 128 MiB inputs and 256 MiB generated artifacts.",
+    "Single-host storage/catalog; high availability and off-host backup are deployment responsibilities.",
+    "Existing IndexedDB files are not automatically migrated; re-upload originals after remote deployment.",
+    "Native test services were stopped; generated local data and credentials remain in ignored paths.",
+    "Actual Linux CI, systemd/Caddy service execution, public DNS/TLS provisioning and live Pages publication remain pending.",
+    "No committed source, private user imagery or generated credentials were published in this turn."
+  ],
+  "source_sha256": {
+    "frontend/seaweed-files.js": "49874403d41a124c5b1632013877a9bb7b1f16a96e754fe583968690180b2d82",
+    "frontend/uploads.js": "af0a125b6f7b787e3f3a6527985e613afe4b98c508c848c6d56bdc2d81d327a4",
+    "frontend/app.js": "9d6cbfe4d34c83ee15b5905498294b3b28d3a191fa1c5f5f6a12eb66db34828f",
+    "frontend/engine.js": "987b9cb5c944f763aa58f5aba64fcf6ad7433a5b670ec51f1b570f7723c59789",
+    "frontend/index.html": "a4b86467401ee98f3b2b2457b3297e953e9b8a31113ea3335dbf5fb69b899723",
+    "frontend/browser-files.js": "51df82132aa4bc47a45c3ae435a5ad5152b569ecf7621540f798a7b926f34f81",
+    "services/file-storage/storage_api/app.py": "4b5c6ecc8de19d6c98e8afd1a7feb5ae42de2ed2111ce41572ff4d3b5b19f07d",
+    "scripts/seaweed_storage.py": "b9e74d193acb116cc1e8e1c77aef67232345c427e204c1701a36ca111141d65c",
+    "scripts/test_seaweed_browser.py": "8980449a7e16e430bd86eae99849e37ce02353002d07b19f8d6f4f9b573426fe",
+    "scripts/write_ingestion_config.cjs": "b493aa9a2c5a7714732482f6d5820b6f47d9a0b03a2497b90338cfefbfe28bc4",
+    "scripts/check_deployment.cjs": "e52c671f2355dd6c0018e64dde986a53d43e32ff3fc21d236aee34e027e82518",
+    "scripts/write_build_info.cjs": "e67bb7055f156aac7a7d8bf00cb80749cb73a3a8d58fc8da2bebe0e88f403d63",
+    "tests/file_storage/test_api.py": "7280b7ff4263ff16610e19a8ef52ad4ed272bfc180704bc9102405f49a61568d",
+    "tests/browser/browser-files.cjs": "f69f8fdc6ed09fe688ba70ef2060a66e8e440f1cd31158083df07fcf3825daa9",
+    "tests/browser/seaweed-persistence.cjs": "956725b2800661a9983913724415f44f24d40c6eab0bef069622eb47520fb177",
+    ".github/workflows/seaweed-storage.yml": "ad7ee1c44ba7d825405bba9ad74b8bf0b0e846f5d5c6558c433cdc6b6df37ae9",
+    ".github/workflows/pages.yml": "62b2b61ddf6241ad764ddbac807153aec9355182e51260784b284a76687b720c"
+  }
+}

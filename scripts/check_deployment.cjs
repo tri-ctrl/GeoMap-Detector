@@ -7,7 +7,7 @@ const { SOURCE_FILES, stampEngine } = require("./write_build_info.cjs");
 const DEFAULT_MODELS = ["yolo11n-obb.onnx", "yolo11s-obb.onnx"];
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
-async function verifyDeployment({ url, sourceRoot = path.resolve(__dirname, "../frontend"), revision = null, fetchImpl = fetch, ingestionApiUrl }) {
+async function verifyDeployment({ url, sourceRoot = path.resolve(__dirname, "../frontend"), revision = null, fetchImpl = fetch, ingestionApiUrl, ingestionMode = process.env.FILES_STORAGE_MODE || '' }) {
   const base = new URL(url);
   if (!["http:", "https:"].includes(base.protocol) || !base.pathname.endsWith("/") || base.search || base.hash)
     throw new Error("The deployment URL must be an HTTP(S) directory URL ending in /, without query or fragment");
@@ -77,11 +77,11 @@ async function verifyDeployment({ url, sourceRoot = path.resolve(__dirname, "../
   }
   let ingestion = null;
   if (ingestionApiUrl !== undefined) {
-    const expected = require("./write_ingestion_config.cjs").deploymentConfig(ingestionApiUrl);
+    const expected = require("./write_ingestion_config.cjs").deploymentConfig(ingestionApiUrl, ingestionMode);
     ingestion = await (await request("ingestion-config.json")).json();
     if (ingestion?.api_url !== expected.api_url) throw new Error("ingestion-config.json: remote API differs from this deployment's configuration");
     if (ingestion?.mode !== expected.mode) throw new Error("ingestion-config.json: file processing mode differs from this deployment's configuration");
-    if(ingestion.mode==='browser'){
+    if(['browser','seaweedfs'].includes(ingestion.mode)){
       const runtime=JSON.parse(await readFile(path.join(sourceRoot,'file-runtime.json'),'utf8'));
       if(!Array.isArray(runtime.assets)||runtime.assets.length<3)throw new Error('file-runtime.json: browser runtime assets are missing');
       for(const asset of runtime.assets){

@@ -219,9 +219,12 @@ async function openFiles() {
     const config = await E.requestJSON(new URL("ingestion-config.json", document.baseURI).href, { timeoutMs:10000 });
     const browserFiles = config.mode === "browser" || (!config.api_url && location.hostname.endsWith(".github.io"));
     let fileApi;
-    if (browserFiles) {
+    if (browserFiles || config.mode === 'seaweedfs') {
       if (!window.GVBrowserFiles) await new Promise((resolve,reject) => { const script=document.createElement('script');script.src=new URL('browser-files.js',document.baseURI).href;const timer=setTimeout(()=>{script.remove();reject(Error('Browser file tools took too long to load. Open Files to retry.'));},15000);script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Browser file tools could not load. Open Files to retry.'));};document.head.appendChild(script); });
-      fileApi = await window.GVBrowserFiles.create();
+      if (config.mode === 'seaweedfs') {
+        await E.ensureLibrary('seaweedFiles');
+        fileApi = await window.GVSeaweedFiles.create({base: config.api_url});
+      } else fileApi = await window.GVBrowserFiles.create();
     }
     filesController = window.GVUploads.create({ root: $("#tab-files"), apiBase: config.api_url || "", map, L,
     api: fileApi, saveFile: (name,blob) => saveBlob(name,blob,()=>{}),

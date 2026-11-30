@@ -1,0 +1,24 @@
+[Unit]
+Description=GeoMap authenticated file catalog
+Wants=network-online.target geomap-seaweedfs.service
+After=network-online.target geomap-seaweedfs.service
+
+[Service]
+Type=simple
+User=geomap
+Group=geomap
+WorkingDirectory=/srv/geomap/app
+ExecStart=/srv/geomap/venv/bin/python /srv/geomap/app/scripts/seaweed_storage.py --env-file /etc/geomap/files.env api
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/geomap/catalog
+
+[Install]
+WantedBy=multi-user.target

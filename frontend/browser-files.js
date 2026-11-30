@@ -139,5 +139,5 @@ async function create({indexedDB=root.indexedDB,name='geomap-directory-files',ex
   async close(){this.suspend();const db=await database;db?.close();database=null;}
  };
 }
-const exports={create,processWorker,MAX_FILE,MAX_STORAGE};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else root.GVBrowserFiles=exports;
+const exports={create,processWorker,workerDiagnostics:()=>({...workers}),MAX_FILE,MAX_STORAGE};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else root.GVBrowserFiles=exports;
 })(typeof window!=='undefined'?window:globalThis);

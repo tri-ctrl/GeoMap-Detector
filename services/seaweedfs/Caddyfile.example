@@ -1,0 +1,15 @@
+# Replace both domains with DNS names pointing at your persistent server.
+files.example.com {
+    request_body {
+        max_size 1MB
+    }
+    reverse_proxy 127.0.0.1:8128
+}
+
+objects.example.com {
+    request_body {
+        max_size 128MiB
+    }
+    # Preserve the Host, path and query used by the S3 signature.
+    reverse_proxy 127.0.0.1:18333
+}

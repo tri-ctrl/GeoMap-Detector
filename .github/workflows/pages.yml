@@ -25,7 +25,7 @@ jobs:
       - name: Test browser UI and model regressions
         run: node --test tests/*.test.cjs
       - name: Test Files on a static Pages site without an API
-        run: node tests/browser/browser-files.cjs
+        run: node tests/browser/browser-files.cjs --layer-details
       - name: Test workspace navigation, disclosure, map resizing and responsive layout
         run: node tests/browser/allocation.cjs --workspace
       - name: Test map-first startup, cached dates and request recovery in Chromium

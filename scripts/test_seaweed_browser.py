@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env-file', type=Path, default=ROOT / '.env.seaweedfs')
     parser.add_argument('--persistence-only', action='store_true')
+    parser.add_argument('--layer-details', action='store_true')
     args = parser.parse_args()
     values = environment(args.env_file)
     marker = ROOT / '.runtime/file-storage/browser-test-folder'
@@ -22,7 +23,8 @@ def main():
         GMD_FILES_S3_ORIGIN=values['S3_PUBLIC_ENDPOINT'], GMD_FILES_ACCESS_TOKEN=values['FILES_API_TOKEN'], GMD_FILES_TEST_FOLDER=folder)
     scripts = ['seaweed-persistence.cjs'] if args.persistence_only else ['browser-files.cjs', 'seaweed-persistence.cjs']
     for script in scripts:
-        subprocess.run(['node', str(ROOT / 'tests/browser' / script)], env=env, check=True, cwd=ROOT)
+        flags = ['--layer-details'] if args.layer_details and script == 'browser-files.cjs' else []
+        subprocess.run(['node', str(ROOT / 'tests/browser' / script), *flags], env=env, check=True, cwd=ROOT)
 
 
 if __name__ == '__main__':

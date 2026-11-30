@@ -1,8 +1,9 @@
 # Compact map workspace
 
-Files is the first item in the floating navigation rail. The interface uses a
-neutral palette, restrained amber selection, aligned cards, and small bento
-groups for settings and file facts. The map remains the main working surface.
+Files is the first item in the navigation rail. GMD-043 restores the earlier
+slate/amber palette, contrast, typography, 64 px rail, 380 px desktop panel and
+full-bleed map. Compact disclosure and aligned file facts remain. The map is the
+main working surface.
 
 ## Files
 
@@ -16,6 +17,8 @@ groups for settings and file facts. The map remains the main working surface.
   delete its saved copy from the inspector. Format notes and extents are disclosed
   separately. Shared storage deletion affects the shared file.
 - Expand **Map layers** for visibility, opacity, zoom and removal controls.
+- Click **ⓘ** on a layer for the right-side [details, histogram rendering and
+  raster detection panel](layer-inspector.md).
 
 ## Other tools
 

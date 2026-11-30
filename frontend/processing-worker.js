@@ -54,7 +54,7 @@ self.onmessage = async ({ data: message }) => {
     return;
   }
   if (!jobId && ["load", "close"].includes(message.type)) jobId = message.jobId;
-  if (message.jobId !== jobId || active || !["load", "clip", "close"].includes(message.type)) return;
+  if (message.jobId !== jobId || active || !["load", "clip", "layer", "close"].includes(message.type)) return;
   const owner = active = { id: message.id, controller: new AbortController() };
   E.telemetry.setEnabled(message.diagnosticsEnabled !== false);
   try {
@@ -78,6 +78,9 @@ self.onmessage = async ({ data: message }) => {
         onCoverage: value => progress("onCoverage", value), onWaiting: () => progress("onWaiting"),
       });
       // processClip checks cancellation after all native/encoding work drains.
+    } else if(message.type === 'layer') {
+      result=await E.processLayer(message.payload.input,lease?.model,{...message.payload.options,signal:owner.controller.signal,
+        onProgress:value=>send('progress',owner.id,{kind:'onProgress',value})});
     } else {
       await lease?.release(); lease = null; result = null;
     }

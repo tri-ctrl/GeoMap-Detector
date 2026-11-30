@@ -31,6 +31,7 @@ const libraries = {
   zip: { url: "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js", ready: () => global.JSZip },
   streaming: { url: "streaming.js", ready: () => global.GVStreaming },
   seaweedFiles: { url: "seaweed-files.js", ready: () => global.GVSeaweedFiles },
+  layerDetails: { url: "layer-details.js", ready: () => global.GVLayerDetails },
   cesium: { url: "https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js", ready: () => global.Cesium?.Viewer },
   proj4: { url: "https://cdn.jsdelivr.net/npm/proj4@2.22.0/dist/proj4.js", ready: () => global.proj4 },
   shp: { url: "https://unpkg.com/shpjs@4.0.4/dist/shp.js", ready: () => global.shp },
@@ -47,7 +48,7 @@ function createTelemetry({ clock = now, limit = 256, activeLimit = 64, enabled =
   if (typeof clock !== "function" || typeof contextId !== "string" || !contextId.length || contextId.length > 100 || !["window", "worker"].includes(kind)
     || timeOrigin !== null && !Number.isFinite(timeOrigin)) throw new Error("Invalid telemetry context");
   const ring = new Array(limit), active = new Map(), contexts = new Map(); let head = 0, size = 0, sequence = 0, ids = 0, dropped = 0, omittedActive = 0, lastClock = 0;
-  const counters = Object.create(null), names = new Set(["job", "model.load", "model.download", "model.session", "clip", "imagery", "inference", "export.zip", "export.dataset", "export.output", "worker.load", "worker.clip", "worker.close", "worker.startup", "build.info", "server.poll", "startup"]);
+  const counters = Object.create(null), names = new Set(["job", "model.load", "model.download", "model.session", "clip", "imagery", "inference", "export.zip", "export.dataset", "export.output", "worker.load", "worker.clip", "worker.layer", "worker.close", "worker.startup", "build.info", "server.poll", "startup"]);
   const fields = new Set(["jobId", "clipId", "parentId", "provider", "modelKey", "modelFingerprint", "source", "stage", "status", "errorName", "errorCode", "revision", "requestedZoom", "zoom", "width", "height", "tiles", "missing", "objects", "bytes", "inputBytes", "outputBytes", "estimatedBytes", "workMs", "aggregate"]);
   const clean = value => {
     const result = {};
@@ -911,7 +912,7 @@ async function buildRaster(geom, release, zoom = 18, opt = {}) {
     if (!retained) { releaseCanvas(canvas); if (ownLease) lease.release(); }
   }
 }
-const pixelToLonLat = (r, px, py) => unmerc(r.x0 + px * r.res, r.y0 - py * r.res);
+const pixelToLonLat = (r, px, py) => unmerc(r.x0 + px * (r.resX ?? r.res), r.y0 - py * (r.resY ?? r.res));
 const groundRes = (r, lat) => r.res * Math.cos(lat * Math.PI / 180);
 function rasterBounds(r) { const [a, b] = pixelToLonLat(r, 0, r.h), [c, d] = pixelToLonLat(r, r.w, 0); return [a, b, c, d]; }
 
@@ -1219,7 +1220,8 @@ async function detect(r, model, opt = {}) {
     stage = now();
     let cover = 0; for (let j = 3; j < px.length; j += 64) if (px[j]) cover++;
     profile.alphaCheckMs += now() - stage;
-    if (cover / (px.length / 64) >= 0.02) {
+    const sampledPixels=r.windowPixels?Math.max(1,r.windowPixels(x,y,S,S)/16):px.length/64;
+    if (cover / sampledPixels >= 0.02) {
       stage = now(); const previousYields = profile.normalizationYieldMs;
       for (let j = 0, p = 0; j < plane; j++, p += 4) {
         if (j && j % (S * 64) === 0) { const t = now(); await yieldTask(opt.signal); profile.normalizationYieldMs += now() - t; }
@@ -1282,10 +1284,10 @@ function toFeatures(dets, r, props) {
   return dets.slice().sort((a, b) => b.conf - a.conf).map((d, i) => {
     const c = d.poly, ll = c.map(([x, y]) => pixelToLonLat(r, x, y)); ll.push(ll[0]);
     const cx = c.reduce((s, p) => s + p[0], 0) / 4, cy = c.reduce((s, p) => s + p[1], 0) / 4, [clon, clat] = pixelToLonLat(r, cx, cy);
-    const gr = groundRes(r, clat), e1 = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) * gr, e2 = Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1]) * gr;
+    const gr = groundRes(r, clat), ratio=(r.resY ?? r.res)/(r.resX ?? r.res), e1 = Math.hypot(c[1][0] - c[0][0], (c[1][1] - c[0][1])*ratio) * gr, e2 = Math.hypot(c[2][0] - c[1][0], (c[2][1] - c[1][1])*ratio) * gr;
     const [a, b] = e1 >= e2 ? [c[0], c[1]] : [c[1], c[2]];
-    const heading = ((Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI) + 360) % 180;
-    return { type: "Feature", id: `${props.aoi_id}_${props.release}_${String(i).padStart(4, "0")}`,
+    const heading = ((Math.atan2(b[0] - a[0], -(b[1] - a[1])*ratio) * 180 / Math.PI) + 360) % 180;
+    return { type: "Feature", id: `${props.layer_id ?? props.aoi_id}_${props.run_id ?? props.release}_${String(i).padStart(4, "0")}`,
       geometry: { type: "Polygon", coordinates: [ll.map(([x, y]) => [+x.toFixed(7), +y.toFixed(7)])] },
       properties: { ...props, class: d.cls, confidence: +d.conf.toFixed(4), length_m: +Math.max(e1, e2).toFixed(1), width_m: +Math.min(e1, e2).toFixed(1),
         heading_deg: +heading.toFixed(1), centroid: [+clon.toFixed(7), +clat.toFixed(7)], status: "predicted" } };
@@ -1559,6 +1561,27 @@ async function processClip(aoi, rel, opt = {}) {
   } finally { r?.release(); lease.release(); }
 }
 const slug = s => String(s).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "aoi";
+
+// Uploaded imagery already has a north-up Web Mercator grid. No tile requests.
+async function processLayer(input, model, opt={}) {
+  checkAbort(opt.signal);
+  const {w,h,transform:t,pixels}=input;
+  if(!model)throw new Error('Choose a detection model.');
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>16*1024*1024||Math.max(w,h)>16384||!(pixels instanceof Uint8ClampedArray)||pixels.length!==w*h*4)throw new Error('Invalid uploaded raster dimensions or pixel buffer.');
+  if(!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite)||t[1]<=0||t[5]>=0||t[2]||t[4])throw new Error('Uploaded raster requires a north-up Web Mercator transform.');
+  const candidateBytes=Math.min(32*1048576,Math.floor(limitsFor(opt.limits).maxEstimatedBytes/8));
+  const r={w,h,x0:t[0],y0:t[3],res:t[1],resX:t[1],resY:-t[5],bounded:true,workingBytes:pixels.byteLength+candidateBytes,candidateBytes,rings:[[[0,0],[w,0],[w,h],[0,h],[0,0]]],
+    windowPixels:(x,y,width,height)=>Math.max(0,Math.min(width,w-x))*Math.max(0,Math.min(height,h-y)),
+    async readPixels(x,y,width,height){const out=new Uint8ClampedArray(width*height*4);for(let row=0;row<height&&y+row<h;row++){const end=Math.min(width,w-x);if(end>0)out.set(pixels.subarray(((y+row)*w+x)*4,((y+row)*w+x+end)*4),row*width*4);}return out;}};
+  const inference={},detections=await detect(r,model,{...opt,profile:inference}),counts={};
+  const props={source:'Uploaded layer',layer_id:opt.layerId,source_upload_id:opt.uploadId,source_file_id:opt.fileId,run_id:opt.runId,
+    created_at:new Date().toISOString(),model_key:model.key,model_fingerprint:model.fingerprint||null,model_imgsz:model.imgsz,provider:model.provider,confidence_threshold:opt.conf??.3,
+    render:opt.render,bands:input.bands,analysis_crs:'EPSG:3857',analysis_size:[w,h],analysis_transform:t};
+  const valid=detections.filter(d=>{const x=Math.floor(d.poly.reduce((sum,p)=>sum+p[0],0)/4),y=Math.floor(d.poly.reduce((sum,p)=>sum+p[1],0)/4);return pixels[(y*w+x)*4+3]>0;});
+  const features=toFeatures(valid,r,props);for(const f of features)counts[f.properties.class]=(counts[f.properties.class]||0)+1;
+  checkAbort(opt.signal);
+  return {fc:{type:'FeatureCollection',features,properties:props},counts,total:features.length,size:[w,h],bounds:rasterBounds(r),inference};
+}
 
 // ------------------------------------------------------------------ exports
 async function exportJobZip(job, extra = {}) {
@@ -1876,6 +1899,6 @@ global.GVEngine = { identity, getReleases, localChanges, releaseCacheInfo, cance
     loaded: Boolean(global.ort?.InferenceSession), crossOriginIsolated: Boolean(global.crossOriginIsolated), wasmThreads: global.ort?.env?.wasm?.numThreads ?? null },
     telemetry: telemetry.snapshot(), startup: { ...startup }, dependencies: JSON.parse(JSON.stringify(dependencyTimings)), metadata: releaseCacheInfo(), allocations: allocationDiagnostics(), operations: operationDiagnostics(),
     suppression: suppressionDiagnostics(), inference: inferenceDiagnostics(), streaming: global.GVStreaming?.diagnostics() || null }),
-  buildRaster, checkCoverage, loadModel, detect, toFeatures, processClip, exportJobZip, exportDataset, exportCSV, exportPart,
+  buildRaster, checkCoverage, loadModel, detect, toFeatures, processClip, processLayer, exportJobZip, exportDataset, exportCSV, exportPart,
   writeGeoTIFF, decode, nms, minRect, windows, slug, merc, unmerc, lonlatToPixel, uniqueAois, DOTA_NAMES, LABELS, WKT_3857, TILE_URL };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,159 @@
+{
+  "checkedAt": "2026-11-30T18:31:33.612Z",
+  "scope": "Local source in native Chromium, synthetic TIFF/vector fixtures, actual published ONNX weights, local real SeaweedFS",
+  "checks": {
+    "javascript": 385,
+    "python": 25,
+    "realS3Api": 8,
+    "finalFocusedRegressions": 36,
+    "layoutCases": 24,
+    "startupScripts": 7
+  },
+  "features": {
+    "rightInspector": true,
+    "numericHistogram": true,
+    "gammaChangesPixels": true,
+    "bandSelection": true,
+    "unsigned16Range": true,
+    "nodata": true,
+    "validZeroRGBChannels": true,
+    "sourceResolutionGrid": true,
+    "geographicDetections": true,
+    "downloadGeoJSON": true,
+    "vectorAttributes": true,
+    "vectorColor": true,
+    "ownedWorkerShutdown": true
+  },
+  "models": [
+    {
+      "provider": "webgpu",
+      "modelFingerprint": "sha256:f171f6d6c993dba2e10d3eea9c9d29f6497023765a1201e6e05160e7f495f014",
+      "size": [
+        120,
+        139
+      ],
+      "inferredWindows": 1,
+      "objects": 0,
+      "modelLeasesAfterClose": 0,
+      "controls": true,
+      "pixelsChanged": true,
+      "cancellation": true
+    },
+    {
+      "provider": "wasm",
+      "modelFingerprint": "sha256:f171f6d6c993dba2e10d3eea9c9d29f6497023765a1201e6e05160e7f495f014",
+      "size": [
+        120,
+        139
+      ],
+      "inferredWindows": 1,
+      "objects": 0,
+      "modelLeasesAfterClose": 0,
+      "controls": true,
+      "pixelsChanged": true,
+      "cancellation": true
+    }
+  ],
+  "sharedStorage": {
+    "browser": {
+      "ok": true,
+      "mode": "seaweedfs",
+      "projectPath": "/GeoMap-Detector/",
+      "filesPersisted": 4,
+      "vectorEntities": 3,
+      "raster": true,
+      "jpeg": [
+        {
+          "name": "gray-gcps.tif",
+          "completed": true,
+          "globe": true,
+          "originalPreserved": true,
+          "retry": true
+        },
+        {
+          "name": "rgb-affine.tif",
+          "completed": true,
+          "globe": true,
+          "originalPreserved": true,
+          "retry": false
+        }
+      ],
+      "zippedShapefile": true,
+      "unsafeArchive": true,
+      "layers": 2,
+      "cancelAndRetry": true,
+      "unsupportedOriginalPreserved": true,
+      "invalidCsv": true,
+      "reload": true,
+      "restoredLayers": true,
+      "delete": true,
+      "aoiUnchanged": true,
+      "fileDetails": true,
+      "keyboardDisclosure": true,
+      "quickMap": true,
+      "focusPreservedOnRefresh": true,
+      "nativeIndexedDB": false,
+      "workers": {
+        "created": 14,
+        "active": 0,
+        "terminated": 14
+      },
+      "workersAfterReload": {
+        "created": 0,
+        "active": 0,
+        "terminated": 0
+      },
+      "apiRequests": [],
+      "runtimeErrors": [],
+      "initialRequests": 40
+    },
+    "freshProfile": {
+      "ok": true,
+      "freshBrowserProfile": true,
+      "files": 3,
+      "completed": 2,
+      "workers": {
+        "created": 0,
+        "active": 0,
+        "terminated": 0
+      },
+      "localCatalog": false,
+      "runtimeErrors": []
+    }
+  },
+  "layout": {
+    "keyboard": true,
+    "mapResize": true,
+    "panels": 7,
+    "light": true,
+    "dark": true,
+    "mobileWidth": 390,
+    "reducedMotion": {
+      "animation": "0s",
+      "transition": "0s"
+    },
+    "runtimeErrors": []
+  },
+  "screenshots": [
+    "outputs/layer-details/desktop.png",
+    "outputs/layer-details/mobile.png"
+  ],
+  "sourceSha256": {
+    "workspace.css": "c3c3f6ee7c78b5c2033983c70ea659e1f9a21971edbd872166aa88373f81946e",
+    "app.js": "ad696154c10a735e17743610d6da8b0d0ae113ee38ee02de22fc913cba9b6576",
+    "engine.js": "58133e08ca146efc96ed0cc1d6b706494f606ca32f559390531a7b0dcea3fa62",
+    "uploads.js": "e692fffe36f9554f8672bd744a6270759ec7251365f88df4c0fae4533f2a1adf",
+    "map-view.js": "5769f5ac31a2a3b6f77f6d9d2faade4e14de0a68b7992a29bf863caed9c51481",
+    "processing.js": "8422c4ce1682da78aa0e53b551bdf57ce082932dfedc2167c5b466b2a1e0ce3d",
+    "processing-worker.js": "ccc3c3568327dad338bb400db5e74c2aa79039f77cdcd612b81445a707ba947e",
+    "layer-details.js": "9840973e739cc578954230df94c7254bf515bf41ed38265bd088d761c2576e16",
+    "layer-raster.js": "553c13dff2bc76779fe8b237579aac2e150d6c32a1103e5d51bcd20e29c4fc4e",
+    "layer-raster-worker.js": "dffccaae30d98605d13d19923f63a974d32cda18e1da2a23c7f3fb3032a7bd96"
+  },
+  "limitations": [
+    "Native fixture checks establish behavior, not model accuracy on real optical or SAR imagery.",
+    "Memory limits are admission estimates, not measured process/GPU heap bounds.",
+    "Render and detection overlays are session state; download GeoJSON to retain a run.",
+    "No public deployment was performed."
+  ]
+}

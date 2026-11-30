@@ -145,9 +145,9 @@ function createScene({ container, load = loadCesium, onPick, onCoordinates, onSt
     for (const id of fileLayers.keys()) if (!ids.has(id)) removeFile(id);
     for (const layer of layers) {
       let entry = fileLayers.get(layer.id);
-      if (entry && (entry.payload !== (layer.fc || layer.image.blob) || (entry.source && entry.opacity !== layer.opacity))) { removeFile(layer.id); entry = null; }
+      if (entry && (entry.payload !== (layer.fc || layer.image.blob) || (entry.source && (entry.opacity !== layer.opacity || entry.color !== layer.color)))) { removeFile(layer.id); entry = null; }
       if (!entry) {
-        entry = { payload: layer.fc || layer.image.blob, opacity: layer.opacity };
+        entry = { payload: layer.fc || layer.image.blob, opacity: layer.opacity, color:layer.color };
         fileLayers.set(layer.id, entry);
         try {
           if (layer.fc) {

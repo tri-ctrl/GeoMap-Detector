@@ -84,7 +84,7 @@ async function create({ jobId, signal, store, onFallback, traceParent } = {}) {
       send("storage-result", message.id, { request, value }, transfer);
     } catch (error) { send("storage-result", message.id, { request, error: recordError(error) }); }
   }
-  function call(type, payload, { callbacks, timeoutMs = 180000, clipId, cancellable = true } = {}) {
+  function call(type, payload, { callbacks, timeoutMs = 180000, clipId, cancellable = true, transfer = [] } = {}) {
     if (dead) return Promise.reject(failure("WORKER_CRASH", "The processing worker stopped. Retry the unfinished clip."));
     if (command) return Promise.reject(failure("RESOURCE_BUSY", "Processing commands must run sequentially."));
     return new Promise((resolve, reject) => {
@@ -104,7 +104,7 @@ async function create({ jobId, signal, store, onFallback, traceParent } = {}) {
         span.end(error ? signal?.aborted || error.name === "AbortError" ? "cancelled" : "error" : "ok", error);
         error ? reject(error) : resolve(value);
       } };
-      try { send(type, id, payload); if (cancellable) { if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true }); } }
+      try { send(type, id, payload, transfer); if (cancellable) { if (signal?.aborted) abort(); else signal?.addEventListener("abort", abort, { once: true }); } }
       catch (error) { crash(error); }
     });
   }
@@ -198,6 +198,12 @@ async function create({ jobId, signal, store, onFallback, traceParent } = {}) {
       throw error;
     }
     finally { reservation.release(); }
+  }, async processLayer(input,options={}) {
+    if(closed||!initialized||!model)throw failure('RESOURCE_BUSY','Load a model before detecting an uploaded layer.');
+    E.operations.check(signal);
+    if(!supported)return E.processLayer(input,model,{...options,signal});
+    const {onProgress,...settings}=options;
+    return call('layer',{input,options:settings},{callbacks:{onProgress},timeoutMs:1860000,transfer:[input.pixels.buffer]});
   }, close() {
     if (!closing) closing = (async () => {
       if (closed) return; closed = true;

@@ -4,7 +4,7 @@
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const bytes = value => value < 1024 ? `${value} B` : value < 1048576 ? `${(value / 1024).toFixed(1)} KiB` : `${(value / 1048576).toFixed(1)} MiB`;
 const abortError = () => new DOMException("Upload paused. Reselect the file to resume.", "AbortError");
-const glyphs={file:'M14 3H5v18h14V8zM14 3v5h5',raster:'M4 4h16v16H4zM4 12h16M12 4v16',vector:'m6 6 12 3-8 10zM6 3v6M3 6h6M18 6v6m-3-3h6M10 16v6m-3-3h6',folder:'M3 7V5h6l2 2h10v13H3z',map:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18',download:'M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4',close:'m6 6 12 12M18 6 6 18',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6',retry:'M20 5v6h-6M4 19v-6h6M5 9a7 7 0 0 1 12-4l3 6M4 13l3 6a7 7 0 0 0 12-4'};
+const glyphs={info:'M12 11v6m0-10v1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',file:'M14 3H5v18h14V8zM14 3v5h5',raster:'M4 4h16v16H4zM4 12h16M12 4v16',vector:'m6 6 12 3-8 10zM6 3v6M3 6h6M18 6v6m-3-3h6M10 16v6m-3-3h6',folder:'M3 7V5h6l2 2h10v13H3z',map:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18',download:'M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4',close:'m6 6 12 12M18 6 6 18',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6',retry:'M20 5v6h-6M4 19v-6h6M5 9a7 7 0 0 1 12-4l3 6M4 13l3 6a7 7 0 0 0 12-4'};
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[name]||glyphs.file}"/></svg>`;
 const addedAt=value=>{const date=new Date(typeof value==='number'?value*1000:value);return Number.isNaN(date.getTime())?'—':date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
 
@@ -122,7 +122,7 @@ function createLayerStore({ map, L, changed = () => {} }) {
   }
   function update2D(entry) {
     if (entry.kind === 'raster') entry.leaflet?.setOpacity(entry.opacity);
-    else entry.leaflet?.setStyle({ opacity: entry.opacity, fillOpacity: entry.opacity * .3 });
+    else entry.leaflet?.setStyle({ color:entry.color, opacity: entry.opacity, fillOpacity: entry.opacity * .3 });
     if (entry.leaflet) {
       if (entry.visible && !map.hasLayer(entry.leaflet)) entry.leaflet.addTo(map);
       if (!entry.visible && map.hasLayer(entry.leaflet)) map.removeLayer(entry.leaflet);
@@ -133,7 +133,7 @@ function createLayerStore({ map, L, changed = () => {} }) {
     if (entries.has(id)) return entries.get(id).pending;
     if (entries.size >= 8) throw new Error('Remove a map layer before adding another (maximum 8).');
     const entry = { id, uploadId: row.id, fileId: file.id, attempt: row.attempt, name: file.name,
-      kind: file.kind, bounds: file.bbox, visible: true, opacity: .9, color: '#20b5cd', owner: new AbortController() };
+      row, file, kind: file.kind, bounds: file.bbox, visible: true, opacity: .9, color: '#20b5cd', owner: new AbortController() };
     entries.set(id, entry); changed();
     entry.pending = (async () => {
       try {
@@ -164,6 +164,8 @@ function createLayerStore({ map, L, changed = () => {} }) {
   }
   return { entries, layers, layerId, add, remove,
     visibility(id, visible) { const entry = entries.get(id); if (entry) { entry.visible = visible; update2D(entry); changed(); } },
+    render(id,blob,size,renderState,bounds) { const entry=entries.get(id);if(!entry?.image)return;const pixels=size[0]*size[1]+[...entries.values()].filter(item=>item!==entry&&item.image).reduce((sum,item)=>sum+item.image.size[0]*item.image.size[1],0);if(!Number.isSafeInteger(pixels)||pixels*4>64*1048576)throw Error('Rendered layers exceed the 64 MiB display budget. Remove another raster layer.');const previous=entry.url;entry.image={...entry.image,blob,size,bounds:bounds||entry.bounds};if(bounds){entry.bounds=bounds;const [w,s,e,n]=bounds;entry.leaflet?.setBounds([[s,w],[n,e]]);}entry.renderState=renderState;entry.url=URL.createObjectURL(blob);entry.leaflet?.setUrl(entry.url);if(previous)URL.revokeObjectURL(previous);changed(); },
+    color(id,value) {const entry=entries.get(id);if(entry){entry.color=value;update2D(entry);changed();}},
     opacity(id, value) { const entry = entries.get(id); if (entry) { entry.opacity = Math.max(0, Math.min(1, value)); update2D(entry); changed(); } },
     clear() { for (const id of entries.keys()) remove(id); },
     diagnostics() { return { loaded: layers().length, pending: entries.size - layers().length,
@@ -171,7 +173,7 @@ function createLayerStore({ map, L, changed = () => {} }) {
   };
 }
 
-function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L, showLayer, changed = () => {} }) {
+function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L, showLayer, models = () => [], runDetection, changed = () => {} }) {
   const $ = selector => panel.querySelector(selector);
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
@@ -180,14 +182,14 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
   const api = suppliedApi || client(apiBase), local = api.mode === 'browser', shared = api.mode === 'seaweedfs', managed = local || shared;
   let visible = false, generation = 0, timer = null, catalogOwner = null, uploadOwner = null, connectionOwner = null;
   let offset = 0, ready = false, selected = null, folders = [], rows = [], queryTimer = null;
-  let inspectedId = null;
+  let inspectedId = null, inspector = null;
   const folderKey='gv_directoryFolder:'+api.base;
   let folder = read(folderKey,local?'root':read('gv_directoryFolder','root')), restored = false;
   const status = (message,tone='info') => { $('#filesStatus').textContent = message;$('#filesStatus').dataset.tone=tone; };
   const uploadStatus = message => { $('#uploadStatus').textContent = message; };
   const selectedKey = 'gv_directoryLayers:' + api.base;
   const store = createLayerStore({ map, L, changed() {
-    save(selectedKey, store.layers().map(entry => ({ uploadId: entry.uploadId, fileId: entry.fileId, attempt: entry.attempt,
+    save(selectedKey, store.layers().filter(entry=>!entry.derived).map(entry => ({ uploadId: entry.uploadId, fileId: entry.fileId, attempt: entry.attempt,
       visible: entry.visible, opacity: entry.opacity })));
     renderActive(); renderRows(); changed();
   } });
@@ -212,19 +214,20 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
     $('#uploadDirectory').textContent = (local?'Add files to ':'Upload into ') + directoryPath(folder);
   }
   function renderActive() {
-    const focusRow=document.activeElement?.closest?.('[data-layer]'),focusControl=focusRow&&['visible','zoom','remove','opacity'].find(key=>document.activeElement.hasAttribute('data-'+key));
+    const focusRow=document.activeElement?.closest?.('[data-layer]'),focusControl=focusRow&&['visible','zoom','details','remove','opacity'].find(key=>document.activeElement.hasAttribute('data-'+key));
     const focusLayer=focusRow?.dataset.layer;
     $('#directoryLayerCount').textContent = store.layers().filter(entry => entry.visible).length;
     $('#filesLayerSection').hidden = !store.entries.size;
     $('#directoryActive').innerHTML = [...store.entries.values()].map(entry => `<div class="directory-layer" data-layer="${esc(entry.id)}">
       <label class="row"><input type="checkbox" data-visible aria-label="Show ${esc(entry.name)}" ${entry.visible ? 'checked' : ''} ${entry.ready ? '' : 'disabled'}><span title="${esc(entry.name)}">${esc(entry.name)}</span></label>
-      <button type="button" class="icon-btn" data-zoom title="Zoom to layer" aria-label="Zoom to ${esc(entry.name)}" ${entry.ready ? '' : 'disabled'}>${icon('map')}</button><button type="button" class="icon-btn" data-remove title="Remove layer" aria-label="Remove ${esc(entry.name)}">${icon('close')}</button>
+      <button type="button" class="icon-btn" data-details title="Layer details" aria-label="Details for ${esc(entry.name)}" ${entry.ready ? '' : 'disabled'}>${icon('info')}</button><button type="button" class="icon-btn" data-zoom title="Zoom to layer" aria-label="Zoom to ${esc(entry.name)}" ${entry.ready ? '' : 'disabled'}>${icon('map')}</button><button type="button" class="icon-btn" data-remove title="Remove layer" aria-label="Remove ${esc(entry.name)}">${icon('close')}</button>
       <label class="layer-opacity"><input type="range" data-opacity min="0" max="100" value="${Math.round(entry.opacity*100)}" aria-label="Opacity for ${esc(entry.name)}"></label></div>`).join('');
     $('#directoryActive').querySelectorAll('[data-layer]').forEach(element => {
       const id = element.dataset.layer;
       element.querySelector('[data-visible]').onchange = event => store.visibility(id, event.target.checked);
       element.querySelector('[data-opacity]').onchange = event => store.opacity(id, Number(event.target.value)/100);
-      element.querySelector('[data-remove]').onclick = () => store.remove(id);
+      element.querySelector('[data-remove]').onclick = () => {if(inspector?.isOpen(id))inspector.close();store.remove(id);};
+      element.querySelector('[data-details]').onclick=event=>inspect(store.entries.get(id).row,store.entries.get(id).file,event.currentTarget).catch(error=>status(error.message,'error'));
       element.querySelector('[data-zoom]').onclick = () => showLayer(store.entries.get(id).bounds).catch(error => status(error.message,'error'));
     });
     if(focusControl)[...$('#directoryActive').querySelectorAll('[data-layer]')].find(e=>e.dataset.layer===focusLayer)?.querySelector('[data-'+focusControl+']')?.focus({preventScroll:true});
@@ -246,7 +249,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       ${row.processed_files.map(file => {
         const entry = store.entries.get(store.layerId(row,file)), spatial = file.bbox;
         return `<div class="directory-result" data-file="${esc(file.id)}"><div class="row">${spatial ? `<input type="checkbox" data-toggle ${entry ? 'checked' : ''} aria-label="Show ${esc(file.name)} on globe">` : ''}<span class="layer-name" title="${esc(file.name)}">${esc(file.name)}</span><span class="pill">${esc(file.kind)}</span></div>
-        <div class="row">${spatial ? `<button type="button" class="btn" data-action="globe">${icon('map')}Zoom to layer</button>` : '<span class="hint">No map location</span>'}<button type="button" class="btn" data-action="download" title="Download processed file">${icon('download')}Output</button></div>
+        <div class="row"><button type="button" class="icon-btn" data-action="details" title="Layer details" aria-label="Details for ${esc(file.name)}">${icon('info')}</button>${spatial ? `<button type="button" class="btn" data-action="globe">${icon('map')}Zoom to layer</button>` : '<span class="hint">No map location</span>'}<button type="button" class="btn" data-action="download" title="Download processed file">${icon('download')}Output</button></div>
         ${file.message?`<details class="help-note"><summary>Format notes</summary><p class="hint">${esc(file.message)}</p></details>`:''}
         ${spatial?`<details class="help-note"><summary>Extent · WGS 84</summary><div class="extent-grid">${spatial.map((v,i)=>`<span>${['West','South','East','North'][i]} ${Number(v).toFixed(5)}</span>`).join('')}</div></details>`:''}</div>`;
       }).join('')}
@@ -267,7 +270,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
         event?.preventDefault();event?.stopPropagation();
         const file = row.processed_files.find(f => f.id === button.closest('[data-file]')?.dataset.file);
         button.disabled = true;
-        try { await action(button.dataset.action,row,file); } catch(error) { if(error.name!=='AbortError') status(error.message,'error'); }
+        try { await action(button.dataset.action,row,file,button); } catch(error) { if(error.name!=='AbortError') status(error.message,'error'); }
         finally { button.disabled = false; }
       });
     });
@@ -279,6 +282,11 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
       target?.focus({preventScroll:true});
     }
   }
+  async function readArtifact(row,file,role,signal) {
+    if(managed)return api.readArtifact(row,file,role,signal);
+    const signed=await api.request(`/api/uploads/${row.id}/files/${file.id}/${role}`,{signal});
+    const response=await fetch(signed.url,{signal});if(!response.ok)throw Error(`Layer download returned HTTP ${response.status}`);return response.blob();
+  }
   async function payload(row,file,signal) {
     if (!['vector','raster'].includes(file.kind)) {
       const [w,s,e,n]=file.bbox;
@@ -286,9 +294,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
     }
     const role = file.kind === 'vector' ? 'data' : 'preview', artifact = file.artifacts.find(a => a.role===role);
     if (!artifact || artifact.size > 20*1048576 || file.feature_count > 10000) throw new Error('Layer exceeds the globe display limit (20 MiB / 10,000 features). Download it or select a smaller layer.');
-    let blob;
-    if(managed)blob=await api.readArtifact(row,file,role,signal);
-    else {const signed = await api.request(`/api/uploads/${row.id}/files/${file.id}/${role}`,{signal});const response = await fetch(signed.url,{signal});if(!response.ok)throw new Error(`Layer download returned HTTP ${response.status}`);blob=await response.blob();}
+    const blob=await readArtifact(row,file,role,signal);
     if(file.kind==='vector') return {fc:JSON.parse(await blob.text())};
     const bitmap = await createImageBitmap(blob);
     const size = [bitmap.width,bitmap.height]; bitmap.close();
@@ -297,11 +303,29 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
   async function enable(row,file,zoom) {
     const entry = await store.add(row,file,signal => payload(row,file,signal));
     if (zoom && store.entries.has(entry.id)) await showLayer(entry.bounds);
+    return entry;
   }
-  async function action(kind,row,file) {
+  async function inspect(row,file,trigger) {
+    await root.GVEngine.ensureLibrary('layerDetails');
+    if(!inspector)inspector=root.GVLayerDetails.create({models,runDetection});
+    const entry=store.entries.get(store.layerId(row,file))||(file.bbox?await enable(row,file,false):{id:store.layerId(row,file),color:'#20b5cd'});
+    await inspector.open({row,file,entry,readArtifact:(role,signal)=>readArtifact(row,file,role,signal),
+      zoom:()=>showLayer(entry.bounds),download:()=>entry.derived?saveFile(file.name+'.geojson',new Blob([JSON.stringify(entry.fc)],{type:'application/geo+json'})):action('download',row,file),
+      render:(blob,size,state,bounds)=>store.render(entry.id,blob,size,state,bounds),color:value=>{store.color(entry.id,value);},
+      checkDetection(){if(store.entries.size>=8&&![...store.entries.values()].some(e=>e.derivedFrom===entry.id))throw Error('Remove a map layer before running detection (maximum 8 including results).');},
+      async detected(result){
+        if(!store.entries.has(entry.id))throw Error('The source layer was removed.');
+        for(const item of store.entries.values())if(item.derivedFrom===entry.id)store.remove(item.id);
+        const detectionFile={id:file.id+':detections:'+crypto.randomUUID(),name:file.name+' · detections',kind:'vector',bbox:result.bounds,artifacts:[]};
+        const detection=await store.add(row,detectionFile,async()=>({fc:result.fc,derived:true,derivedFrom:entry.id}));
+        detection.color='#f2a516';store.color(detection.id,detection.color);
+      },saveResult:result=>saveFile(file.name.replace(/\.[^.]+$/,'')+'-detections.geojson',new Blob([JSON.stringify(result.fc)],{type:'application/geo+json'}))},trigger);
+  }
+  async function action(kind,row,file,trigger) {
+    if(kind==='details')return inspect(row,file,trigger);
     if(managed&&kind==='source'){saveFile(row.name,await api.readSource(row.id));return;}
     if(managed&&kind==='download'){const artifact=file.artifacts.find(a=>a.role==='data');const extension=artifact?.media_type==='application/geo+json'?'.geojson':artifact?.media_type==='image/tiff'?'.tif':'';saveFile(file.name+(extension&&!file.name.toLowerCase().endsWith(extension)?extension:''),await api.readArtifact(row,file,'data'));return;}
-    if(managed&&kind==='remove-file'){await api.remove(row.id);for(const entry of store.entries.values())if(entry.uploadId===row.id)store.remove(entry.id);return refresh();}
+    if(managed&&kind==='remove-file'){if([...store.entries.values()].some(e=>e.uploadId===row.id&&inspector?.isOpen(e.id)))inspector.close();await api.remove(row.id);for(const entry of store.entries.values())if(entry.uploadId===row.id)store.remove(entry.id);return refresh();}
     if(kind==='source') {const signed=await api.request(`/api/uploads/${row.id}/source`);const link=document.createElement('a');link.href=signed.url;link.target='_blank';link.rel='noopener';link.click();return;}
     if(kind==='globe') return enable(row,file,true);
     if(kind==='retry' || kind==='cancel') {
@@ -387,7 +411,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
     } catch(error){uploadStatus(managed?(error.name==='AbortError'?'Processing stopped. Any saved original remains available in this directory.':error.message):error.name==='AbortError'?'Upload paused. Reselect the same file to resume.':error.message+' Reselect the same file to retry.');if(managed)await refresh();}
     finally{if(uploadOwner===owner)uploadOwner=null;busy(false);}
   };
-  $('#filesRefresh').onclick=()=>ready?refresh():connect();$('#filesClearMap').onclick=()=>store.clear();
+  $('#filesRefresh').onclick=()=>ready?refresh():connect();$('#filesClearMap').onclick=()=>{inspector?.close();store.clear();};
   if(shared){api.onUnauthorized=()=>{$('#filesAccess').hidden=false;ready=false;busy(Boolean(uploadOwner));};$('#filesUnlock').onclick=()=>{api.setToken($('#filesAccessToken').value);$('#filesAccessToken').value='';$('#filesAccess').hidden=true;connect();};}
   $('#filesPrevious').onclick=()=>{offset=Math.max(0,offset-25);refresh();};$('#filesNext').onclick=()=>{offset+=25;refresh();};
   renderDirectories();renderActive();
@@ -395,7 +419,7 @@ function create({ root: panel, apiBase = '', api: suppliedApi, saveFile, map, L,
     select(id,index){const entry=store.entries.get(id);if(entry){inspectedId=entry.uploadId;(async()=>{if(!rows.some(r=>r.id===entry.uploadId)){const row=await api.request('/api/uploads/'+entry.uploadId);openDirectory(row.folder_id||'root');}else renderRows();status(entry.fc?.features[index]?.properties?.name||entry.name);})().catch(error=>status(error.message,'error'));}},
     show(){visible=true;ready?refresh():connect();},
     hide(){visible=false;generation++;clearTimeout(timer);clearTimeout(queryTimer);catalogOwner?.abort();catalogOwner=null;connectionOwner?.abort();connectionOwner=null;},
-    suspend(){this.hide();ready=false;uploadOwner?.abort();api.suspend?.();const selection=read(selectedKey,[]);store.clear();save(selectedKey,selection);restored=false;}
+    suspend(){inspector?.close();this.hide();ready=false;uploadOwner?.abort();api.suspend?.();const selection=read(selectedKey,[]);store.clear();save(selectedKey,selection);restored=false;}
   };
 }
 

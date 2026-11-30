@@ -29,6 +29,20 @@ function fixture(){
 }
 const row={id:'upload',attempt:1},file={id:'layer',name:'vectors',kind:'vector',bbox:[55,25,55.1,25.1]};
 
+test('raster render replacement updates geographic bounds and releases previous image URLs',async()=>{
+ const active=new Set(),revoked=[],revoke=URL.revokeObjectURL;
+ URL.revokeObjectURL=url=>{revoked.push(url);revoke.call(URL,url);};
+ const image={addTo(){active.add(this);return this;},setOpacity(){},setUrl(url){this.url=url;},setBounds(bounds){this.bounds=bounds;}};
+ const store=createLayerStore({map:{hasLayer:layer=>active.has(layer),removeLayer:layer=>active.delete(layer)},L:{imageOverlay:()=>image}});
+ try{
+  const entry=await store.add(row,{...file,kind:'raster'},async()=>({image:{blob:new Blob(['before']),size:[2,2],bounds:file.bbox}}));
+  const original=entry.url,next=new Blob(['after']),bounds=[54,24,56,26];
+  store.render(entry.id,next,[3,2],{gamma:2},bounds);
+  assert.deepEqual(revoked,[original]);assert.equal(entry.image.blob,next);assert.deepEqual(image.bounds,[[24,54],[26,56]]);assert.equal(image.url,entry.url);assert.deepEqual(entry.bounds,bounds);
+  const current=entry.url;store.remove(entry.id);assert.deepEqual(revoked,[original,current]);assert.equal(active.size,0);
+ }finally{store.clear();URL.revokeObjectURL=revoke;}
+});
+
 test('multiple uploaded layers coexist and visibility/opacity/removal affect only their own layer',async()=>{
  const {store,active}=fixture();const a=await store.add(row,file,async()=>({fc}));
  const b=await store.add({...row,id:'other'},file,async()=>({fc}));assert.equal(active.size,2);

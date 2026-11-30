@@ -240,6 +240,7 @@ async function openFiles() {
     }
     filesController = window.GVUploads.create({ root: $("#tab-files"), apiBase: config.api_url || "", map, L,
     api: fileApi, saveFile: (name,blob) => saveBlob(name,blob,()=>{}),
+    models:()=>S.models.filter(m=>!m.server),runDetection:runLayerDetection,
     changed: () => syncScene(), showLayer: async bounds => {
       if (mapMode === "loading") throw new Error("The globe is opening. Use Zoom when it is ready.");
       if (mapMode !== "3d") await setMapMode("3d");
@@ -882,6 +883,24 @@ function updModelInfo() {
   if (m && m.custom) $("#customNames").value = (m.names || []).join(", ");
   updateRunSelection();
 }
+let layerDetectionOwner=null;
+async function runLayerDetection({input,modelKey,signal,onProgress,...options}) {
+  if(!pageActive)throw new Error('The page is suspended. Reopen layer details.');
+  if(activeBrowserJob||browserQueue.length||window.GVProcessing.diagnostics().active)throw new Error('Wait for the current browser detection job to finish.');
+  const source=S.models.find(m=>m.key===modelKey&&!m.server);
+  if(!source)throw new Error('Detection model is unavailable. Choose a browser model in Detect.');
+  const spec={key:source.key,url:source.url,buffer:source.buffer,names:source.names?.slice(),imgsz:source.imgsz};
+  if(!spec.url&&!spec.buffer){const saved=await DB.model(spec.key);spec.buffer=saved?.buffer;}
+  if(!spec.url&&!spec.buffer)throw new Error('Load this ONNX model again in Detect.');
+  if(source.custom&&!spec.names?.length)throw new Error('Set the model class names in Detect.');
+  const runId='layer_'+window.GVStorage.uuid();let processing;
+  try{
+    layerDetectionOwner=signal;
+    processing=await window.GVProcessing.create({jobId:runId,signal});
+    await processing.loadModel(spec);
+    return await processing.processLayer(input,{...options,runId,onProgress,limits:E.allocations.limits()});
+  }finally{try{await processing?.close();}finally{layerDetectionOwner=null;}}
+}
 $("#model").onchange = () => { store.set("model", $("#model").value); updModelInfo(); const m = curModel(); if (m && m.names) mergeClasses(m.names.map(n => E.LABELS[n] || n)); };
 $("#onnxIn").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = "";
@@ -1037,6 +1056,7 @@ async function drainBrowserQueue() {
   } finally { queueDraining = false; updateRunSelection(); }
 }
 $("#runBtn").onclick = async () => {
+  if(layerDetectionOwner)return toast('Wait for layer detection to finish, or stop it in Layer details.');
   if (!pageActive || !persistenceReady || readOnly || storageError || serverRunning || (isServer() && (activeBrowserJob || browserQueue.length || queueDraining))) return;
   if (!S.aois.length) return toast("Add at least one AOI");
   const chosen = chosenRunAois();
@@ -2146,6 +2166,7 @@ $("#saveAnn").onclick = async () => {
 };
 map.on("click", finishEdit);
 document.addEventListener("keydown", e => {
+  if(e.target.closest?.('#layerDetails'))return;
   if (comparing()) { if (e.key === "Escape") exitComparison(); return; }
   if (!$("#runAoiPanel").hidden) {
     if (e.key === "Escape") { e.preventDefault(); closeRunAoiPanel(); }

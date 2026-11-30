@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['services/file-storage/**', 'services/seaweedfs/**', 'scripts/*seaweed*', 'tests/file_storage/**', 'frontend/seaweed-files.js', 'frontend/uploads.js', 'tests/browser/*files*', 'tests/browser/seaweed*', '.github/workflows/seaweed-storage.yml']
+    paths: ['services/file-storage/**', 'services/seaweedfs/**', 'scripts/*seaweed*', 'tests/file_storage/**', 'frontend/seaweed-files.js', 'frontend/uploads.js', 'frontend/layer-*.js', 'tests/browser/layer-details*', 'tests/fixtures/layer-render/**', 'tests/browser/*files*', 'tests/browser/seaweed*', '.github/workflows/seaweed-storage.yml']
   pull_request:
-    paths: ['services/file-storage/**', 'services/seaweedfs/**', 'scripts/*seaweed*', 'tests/file_storage/**', 'frontend/seaweed-files.js', 'frontend/uploads.js', 'tests/browser/*files*', 'tests/browser/seaweed*', '.github/workflows/seaweed-storage.yml']
+    paths: ['services/file-storage/**', 'services/seaweedfs/**', 'scripts/*seaweed*', 'tests/file_storage/**', 'frontend/seaweed-files.js', 'frontend/uploads.js', 'frontend/layer-*.js', 'tests/browser/layer-details*', 'tests/fixtures/layer-render/**', 'tests/browser/*files*', 'tests/browser/seaweed*', '.github/workflows/seaweed-storage.yml']
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           FILES_TEST_ENV: .env.seaweedfs
         run: python -m unittest discover -s tests/file_storage -v
       - name: Test browser uploads, GIS processing, globe display and a fresh browser profile
-        run: python scripts/test_seaweed_browser.py
+        run: python scripts/test_seaweed_browser.py --layer-details
       - name: Stop owned services
         if: always()
         run: |

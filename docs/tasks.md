@@ -1,5 +1,16 @@
 GeoMap-Detector issue tracker and implementation plan
 
+**GMD-043 — Layer inspector, rendering and detection implemented:** restores the
+earlier slate/amber colors, contrast and workspace dimensions while retaining
+Files-first navigation. A right-side layer panel shows metadata/attributes,
+histograms, band selection, channel limits/gamma and raster detection with the
+existing ONNX engine. Geographic results can be viewed and exported as GeoJSON.
+**385 JavaScript / 25 Python checks** and **8 real S3 API checks** pass, along
+with native browser-local/SeaweedFS workflows, responsive layouts and actual
+WebGPU/WASM model execution. Source data is unchanged; render/results are map
+session state. Public deployment is pending commit/push.
+[Use and limits](layer-inspector.md) · [Plan/evidence](layer-inspector-tasks.md).
+
 **GMD-042 — Compact workspace implemented and locally verified:** floating icon
 rail with Files first, Swiss-style spacing/typography and bento controls, compact
 file rows with one inspector and direct map actions, and progressive disclosure

@@ -2166,13 +2166,13 @@ $("#saveAnn").onclick = async () => {
 };
 map.on("click", finishEdit);
 document.addEventListener("keydown", e => {
-  if(e.target.closest?.('#layerDetails'))return;
+  if(e.target?.closest?.('#layerDetails'))return;
   if (comparing()) { if (e.key === "Escape") exitComparison(); return; }
   if (!$("#runAoiPanel").hidden) {
     if (e.key === "Escape") { e.preventDefault(); closeRunAoiPanel(); }
     return;
   }
-  if (e.target.matches("input,select,textarea,button") || e.target.closest?.('summary,a,[contenteditable="true"]')) return;
+  if (e.target?.matches?.("input,select,textarea,button") || e.target?.closest?.('summary,a,[contenteditable="true"]')) return;
   const k = e.key.toLowerCase();
   if (k === "a") setStatus("verified"); else if (k === "r") setStatus("rejected"); else if (k === "n") nextPending();
   else if (k === "e") editShape(); else if (k === "delete" || k === "backspace") delSel();

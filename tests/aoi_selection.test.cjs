@@ -104,11 +104,15 @@ test("AOIs button opens a child panel; Back, close and Escape retain checked cho
   assert.equal(app.element("#runAoiBtn").attributes['aria-expanded'], 'false');
   app.element("#runAoiBtn").onclick(); assert.equal(boxes(app)[1].checked, false);
   app.element("#runAoiClose").onclick(); assert.equal(app.element("#runAoiPanel").hidden, true);
-  app.element("#runAoiBtn").onclick();
-  let prevented = false;
-  app.documentEvents.get('keydown')({ key:'Escape',preventDefault() { prevented = true; } });
-  assert.equal(app.element("#runAoiPanel").hidden, true); assert.equal(app.element("#runN").textContent, 1);
-  assert.ok(prevented); assert.equal(app.context.document.activeElement,app.element('#runAoiBtn'));
+  for (const target of [undefined, null, { nodeType: 9 }, app.element('#runAoiSearch')]) {
+    app.element("#runAoiBtn").onclick();
+    let prevented = false;
+    app.documentEvents.get('keydown')({ key:'Escape',target,preventDefault() { prevented = true; } });
+    assert.equal(app.element("#runAoiPanel").hidden, true); assert.equal(app.element("#runN").textContent, 1);
+    assert.equal(boxes(app)[1].checked, false);
+    assert.ok(prevented); assert.equal(app.context.document.activeElement,app.element('#runAoiBtn'));
+    app.documentEvents.get('keydown')({ key:'Shift',target });
+  }
 });
 test("AOI name search filters without dropping hidden selections and controls target original rows", async () => {
   const app = await setup({ aois: [aoi, other] }); app.element("#runAoiBtn").onclick();

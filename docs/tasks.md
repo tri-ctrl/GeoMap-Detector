@@ -1,5 +1,14 @@
 GeoMap-Detector issue tracker and implementation plan
 
+**GMD-044 — Live device/drone visualization proposed (2026-12-03):** analysis
+recommends the existing Cesium/Leaflet maps, a native telemetry gateway with
+device-specific adapters, WSS updates, MediaMTX/WebRTC video and SeaweedFS-backed
+recording/replay. Milestones distinguish GPS tracking, camera video/footprints
+and advanced terrain projection. Hardware qualification and implementation remain
+planned; no live-device runtime is delivered by this analysis.
+[Architecture/technology choices](live-device-design.md) ·
+[Milestones and acceptance gates](live-device-tasks.md).
+
 **GMD-043 — Layer inspector, rendering and detection implemented:** restores the
 earlier slate/amber colors, contrast and workspace dimensions while retaining
 Files-first navigation. A right-side layer panel shows metadata/attributes,
